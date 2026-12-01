@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pluginCompatibilityResultSchema } from './plugins';
 
 export const compatibilityResultSchema = z.object({
   nodeMajor: z.number().int().positive(),
@@ -23,6 +24,9 @@ export const releaseSupportSchema = z.object({
     api: z.string().min(1),
   }),
   compatibilityEvidence: z.object({ results: z.array(compatibilityResultSchema) }),
+  pluginCompatibilityEvidence: z.object({
+    results: z.array(pluginCompatibilityResultSchema),
+  }),
 });
 
 export type CompatibilityResult = z.infer<typeof compatibilityResultSchema>;

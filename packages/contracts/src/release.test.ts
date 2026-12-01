@@ -28,6 +28,7 @@ describe('releaseSupportSchema', () => {
           },
         ],
       },
+      pluginCompatibilityEvidence: { results: [] },
     });
     expect(parsed.support.node.supportedMajorVersions).toEqual([24]);
   });
@@ -48,6 +49,7 @@ describe('releaseSupportSchema', () => {
       compatibilityEvidence: {
         results: [{ nodeMajor: 24, postgresMajor: 17, deployment: 'native', result: 'passed' }],
       },
+      pluginCompatibilityEvidence: { results: [] },
     });
     expect(result.success).toBe(false);
   });

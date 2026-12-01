@@ -8,13 +8,13 @@ template upgrades, plugins, backups and restores.
 
 Not done (requires infrastructure outside this repository):
 - First SaaS pilot (hosting accounts, domain, monitoring service).
-- Building and running the Docker images: Docker is not installed on the
-  development machine. Dockerfiles and `docker-compose.prod.yml` are written
+- Building and running the Docker images: the development environment's Docker
+  daemon is inaccessible. Dockerfiles and `docker-compose.prod.yml` are written
   and their build steps were verified natively (production `pnpm deploy`
   bundle booted against PostgreSQL; Next.js standalone tracing ran), but
   `docker compose up --build` has not been executed yet.
 
-Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
+Branch: `clisetup` (lifecycle work; local commits are not pushed).
 
 ---
 
@@ -32,8 +32,8 @@ Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
 
 | Check | Result |
 | ----- | ------ |
-| CLI unit tests | 24 passed |
-| Isolated API plugin integrity tests | 3 passed |
+| CLI unit tests | 28 passed |
+| Isolated API plugin integrity/runtime tests | 4 passed |
 | Shared contract tests | 22 passed |
 | Standalone installer tests | 2 passed |
 | Full workspace build, lint, typecheck, format check | pass |
@@ -118,26 +118,29 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   Native checkout updates remain documented operator steps.
 - R-1006: `update:guide` shows Node.js and npm CLI update commands. npm
   publication still requires the release workflow and external npm credentials.
-- R-1101/R-1201/R-1202: Shared plugin artifact/compatibility schemas and a
-  validated bundled static catalog are added. `marketplace:search` and
-  `marketplace:show` display publisher/capabilities and avoid implying tests
-  when a listing has no release.
+- R-1101/R-1201/R-1202: Plugin artifact and compatibility schemas, release
+  evidence, and a static catalog are implemented. The CLI refreshes the latest
+  GitHub release catalog when online; marketplace commands search/show the
+  publisher, capabilities, tested versions and artifact digest. Marketplace
+  install/update verify the pinned digest and the exact compatibility report.
 - R-1102: Native and Docker installations can install/update a reviewed local
   plugin directory after an explicit trust prompt. The CLI rejects symlink
   entries, stages file replacement, records version/digest pins, and verifies
   later edits. The API verifies locked plugin content/version before loading;
-  Compose bind mounts persist plugin files and pins. Remote catalog artifact
-  install/update and release workflows for third-party plugins remain open.
+  Compose bind mounts persist plugin files and pins. Release CI packages the
+  first-party plugin and produces per-matrix compatibility evidence. The API
+  test also loads the sample plugin from a digest-pinned directory and exercises
+  its publishing hook. Marketplace installation detects the connected PostgreSQL
+  major before selecting a tested plugin release.
 
 ## Pending
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.
-- R-1102–R-1103: Remote catalog artifact install/update and plugin release
-  compatibility testing.
-- R-1202–R-1203: Marketplace publishing/refresh, remote install/update flow,
-  publisher identity/review/revocation operations, and a user-facing browsing
-  experience beyond CLI search/detail commands.
+- R-1102–R-1103: First tagged plugin artifact/report release and CI execution
+  remain unverified until a release runs.
+- R-1202–R-1203: A browser-based marketplace, publisher identity/review,
+  independent signing, moderation and revocation operations remain pending.
 - Final logo and brand colours to replace the starter brand in `docs/brand/` and the Admin Studio tokens.
 - First SaaS pilot (Phase 9 stage 2/3 infrastructure).
 - Run a production Compose build/start on a Docker host (the local CLI exists,
@@ -146,10 +149,10 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 
 The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
 backed by release CI evidence; registry listings and semver ranges alone do
-not establish that a combination was tested. Installation and Docker update
-code are implemented but need a tagged release and Docker-host execution for
-operational confirmation. Plugin browsing is implemented; publishing,
-installation, and updates remain pending.
+not establish that a combination was tested. Installation, Docker updates and
+the CLI marketplace lifecycle are implemented but need a tagged release and
+Docker-host execution for operational confirmation. The browser marketplace
+and publisher review/signing operations remain pending.
 
 ## Blockers
 None.

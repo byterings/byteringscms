@@ -27,6 +27,7 @@ const manifest = releaseSupportSchema.parse({
       },
     ],
   },
+  pluginCompatibilityEvidence: { results: [] },
 });
 
 describe('Docker release gating', () => {

@@ -889,6 +889,8 @@ node packages/cli/dist/index.js doctor
 node packages/cli/dist/index.js update:guide
 node packages/cli/dist/index.js marketplace:search
 node packages/cli/dist/index.js marketplace:show cms-publishing
+node packages/cli/dist/index.js marketplace:install cms-publishing
+node packages/cli/dist/index.js marketplace:update cms-publishing
 node packages/cli/dist/index.js plugins:list
 node packages/cli/dist/index.js plugins:verify
 ```
@@ -907,7 +909,11 @@ operator workflow documented in `docs/operations/releases.md`.
 catalog. Listings include capabilities and publisher information; compatibility
 is claimed only for a release with a matching report and SHA-256 artifact
 digest. A listing without a release is informational and cannot be installed
-from the marketplace yet. In a native or Docker installation,
+from the marketplace yet. Once a plugin release is listed, `marketplace:install
+<id> [version]` and `marketplace:update <id> [version]` download its immutable
+artifact, verify its digest and matching compatibility report, require an
+explicit trust prompt, pin the files, and restart Docker deployments. In a
+native or Docker installation,
 `plugin:install <directory>` and `plugin:update <directory>` can install locally reviewed code
 after explicit confirmation. The CLI records version and digest pins in
 `.bytecontent/plugins.lock.json`; `plugins:verify` checks files against those

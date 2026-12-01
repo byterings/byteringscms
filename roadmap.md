@@ -134,9 +134,9 @@ compatibility use `R-11xx` and `R-12xx`.
 
 | ID | Title | Description | Priority | Status |
 | -- | ----- | ----------- | -------- | ------ |
-| R-1101 | Plugin release manifest | Compatibility, dependencies, capabilities, immutable artifact and digest schema | High | in-progress |
+| R-1101 | Plugin release manifest | Compatibility, dependencies, capabilities, immutable artifact and digest schema | High | done |
 | R-1102 | Trusted plugin install/update | Explicit review, integrity verification, version pinning, rollback and restart guidance | High | in-progress |
-| R-1103 | Plugin compatibility suite | Run maintained plugin tests across supported platform/runtime matrix; publish evidence | High | pending |
+| R-1103 | Plugin compatibility suite | Run maintained plugin tests across supported platform/runtime matrix; publish evidence | High | in-progress |
 
 ## Phase 12 — Plugin directory / marketplace
 

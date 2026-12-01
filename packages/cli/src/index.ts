@@ -7,12 +7,24 @@
  */
 import { readFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { parseEnv } from 'node:util';
 import { Command } from 'commander';
 import { createClient, PlatformError, type PlatformClient } from '@bytecontent/sdk';
 import { CliError, diffSchema, exportSchema, formatPlan, pushSchema, writeTypes } from './commands';
-import { formatPlugin, loadPluginRegistry, searchPlugins } from './marketplace';
+import {
+  formatPlugin,
+  loadPluginRegistry,
+  selectCompatiblePluginRelease,
+  searchPlugins,
+} from './marketplace';
+import {
+  detectPostgresMajor,
+  installationTarget,
+  installMarketplacePlugin,
+} from './marketplace-install';
 import { updateDocker } from './updater';
 import { installLocalPlugin, listLockedPlugins, verifyLockedPlugins } from './plugins';
 import { detectDeployment, loadReleaseSupport, runDoctor } from './lifecycle';
@@ -159,24 +171,99 @@ program
   .command('marketplace:search [query]')
   .description('Search the bundled plugin directory and show tested release availability')
   .action(async (query?: string) => {
-    const registry = await loadPluginRegistry();
+    const { registry, source } = await loadPluginRegistry();
     const matches = searchPlugins(registry, query);
     if (matches.length === 0) return console.log('No plugins match this search.');
     for (const plugin of matches) {
       console.log(`${plugin.id.padEnd(24)} ${plugin.name} (${plugin.releases.length} releases)`);
     }
-    console.log(`Catalog updated ${registry.updatedAt}. Use marketplace:show <id> for details.`);
+    console.log(
+      `Catalog updated ${registry.updatedAt} (${source}). Use marketplace:show <id> for details.`,
+    );
   });
 
 program
   .command('marketplace:show <id>')
   .description('Inspect publisher, capabilities, artifacts, and compatibility evidence')
   .action(async (id: string) => {
-    const registry = await loadPluginRegistry();
+    const { registry, source } = await loadPluginRegistry();
     const plugin = registry.plugins.find((entry) => entry.id === id);
     if (!plugin) throw new CliError(`Plugin ${id} is not listed in the bundled catalog.`);
     console.log(formatPlugin(plugin));
+    console.log(`Catalog source: ${source}`);
   });
+
+for (const [command, updating] of [
+  ['marketplace:install', false],
+  ['marketplace:update', true],
+] as const) {
+  program
+    .command(`${command} <id> [version]`)
+    .description(
+      `${updating ? 'Update' : 'Install'} a pinned, compatibility-tested marketplace plugin`,
+    )
+    .action(async (id: string, requestedVersion?: string) => {
+      const deployment = await detectDeployment(process.cwd());
+      if (deployment !== 'native' && deployment !== 'docker-compose') {
+        throw new CliError('Run this command inside a ByteContent installation directory.');
+      }
+      const { registry, source } = await loadPluginRegistry();
+      const plugin = registry.plugins.find((entry) => entry.id === id);
+      if (!plugin) throw new CliError(`Plugin ${id} is not listed in the marketplace catalog.`);
+      const support = await loadReleaseSupport();
+      const installEnvFile = defaultEnvFile(deployment === 'docker-compose' ? 'docker' : 'source');
+      const installEnvPath = resolveEnvPath(process.cwd(), installEnvFile);
+      if (existsSync(installEnvPath)) process.loadEnvFile(installEnvPath);
+      const installedVersion =
+        deployment === 'docker-compose'
+          ? (parseEnv(await readFile(resolveEnvPath(process.cwd(), '.env.production'), 'utf8'))
+              .BYTECONTENT_VERSION ?? support.platformVersion)
+          : ((
+              JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as {
+                version?: string;
+              }
+            ).version ?? support.platformVersion);
+      const databaseUrl = process.env.DATABASE_URL;
+      if (deployment === 'native' && !databaseUrl) {
+        throw new CliError(`DATABASE_URL is required to verify plugin compatibility.`);
+      }
+      const postgresMajor = await detectPostgresMajor(process.cwd(), deployment, databaseUrl);
+      const target = installationTarget(
+        support,
+        installedVersion,
+        deployment,
+        process.version,
+        postgresMajor,
+      );
+      const release = selectCompatiblePluginRelease(plugin, target, requestedVersion);
+      const lock = await listLockedPlugins(process.cwd());
+      const current = lock.plugins[id];
+      if (updating && !current) {
+        throw new CliError(
+          `${id} is not installed from the marketplace lock. Use marketplace:install.`,
+        );
+      }
+      if (!updating && current)
+        throw new CliError(`${id} is already installed; use marketplace:update.`);
+      console.log(
+        `Using ${source}; verifying release ${id}@${release.version} for the detected installation.`,
+      );
+      const changed = await installMarketplacePlugin(
+        process.cwd(),
+        plugin,
+        release,
+        target,
+        updating,
+        confirm,
+      );
+      if (changed && deployment === 'docker-compose') {
+        await restartDockerApi(process.cwd());
+        console.log('The Docker API restarted and verified its plugin lock pins.');
+      } else if (changed) {
+        console.log('Restart the native API service to load the plugin.');
+      }
+    });
+}
 
 program
   .command('plugins:list')

@@ -63,13 +63,18 @@ source-control and runtime manager.
 ## Plugin directory and release evidence
 
 `bytecontent marketplace:search [query]` and `marketplace:show <id>` inspect the
-schema-validated bundled catalog. Each publishable entry needs publisher and
+schema-validated current catalog. The CLI loads the registry asset attached to
+the latest GitHub release and falls back to its bundled catalog when offline.
+Each publishable entry needs publisher and
 repository details, declared capabilities, an immutable artifact URL and
 SHA-256 digest, plus the exact tested platform and Node.js versions. Releases
 without a compatibility report are not described as tested. The
 `cms-publishing` sample is listed without a release artifact; it is present in
 the source checkout, but it is not remotely installable or updatable from the
-CLI yet.
+CLI yet. Release CI packages first-party plugin source in a JSON artifact,
+records its SHA-256 digest and links the per-runtime plugin evidence to the
+platform report. The npm release package includes that release's generated
+catalog; future CLIs refresh the catalog from the latest GitHub release.
 
 For native and Docker installations, `plugin:install <directory>` and
 `plugin:update <directory>` validate the manifest, reject symlinks, show the
@@ -80,11 +85,19 @@ manifest edits, declared platform ranges are checked, and the API verifies the
 pin before loading code. Plugin dependencies must be bundled; dependency
 installation is rejected. Docker installs persist through read-only Compose
 bind mounts and restart the API automatically; native installs need a manual
-restart. These commands do not accept remote URLs.
+restart. `marketplace:install <id> [version]` and
+`marketplace:update <id> [version]` use the live release catalog, verify the
+artifact digest and fetch the linked compatibility report. Installation is
+refused unless the report has a passing result for the selected plugin version,
+platform version, Node.js, PostgreSQL and deployment type. Artifacts are
+limited to 25 MiB and 1,000 regular files; paths are validated before files
+are written. The publisher, repository, capabilities, digest, and evidence URL
+are shown before the operator approves running the code.
 
 Plugins are trusted server-side code, not sandboxed extensions. A public
 submission flow, publisher identity verification, signing keys, moderation,
-revocation and secure remote artifact extraction are operational work that
-must be completed before marketplace installation is enabled. Do not add an
-artifact to the catalog until CI has checked its manifest and run the plugin
-against the supported platform/runtime matrix.
+revocation and independent signing-key verification remain operational work.
+The current catalog and SHA-256 digest are served by the official GitHub
+release, and installers require an explicit trust approval. Do not list an
+artifact until CI has checked its manifest and run the plugin against the
+supported platform/runtime matrix.

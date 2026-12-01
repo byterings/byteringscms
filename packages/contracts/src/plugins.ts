@@ -45,13 +45,40 @@ export const pluginManifestSchema = z.object({
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 export type PluginManifestInput = z.input<typeof pluginManifestSchema>;
 
+export const pluginArtifactSchema = z.object({
+  schemaVersion: z.literal(1),
+  manifest: pluginManifestSchema,
+  files: z.record(z.string().min(1), z.string()),
+});
+export type PluginArtifact = z.infer<typeof pluginArtifactSchema>;
+
 export const pluginReleaseSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   artifactUrl: z.url(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   testedPlatformVersions: z.array(z.string().regex(/^\d+\.\d+\.\d+$/)),
   testedNodeMajors: z.array(z.number().int().positive()),
+  testedPostgresMajors: z.array(z.number().int().positive()),
+  testedDeployments: z.array(z.enum(['native', 'docker-compose'])),
   compatibilityReportUrl: z.url().optional(),
+});
+
+export const pluginCompatibilityResultSchema = z.object({
+  pluginId: z.string().regex(/^[a-z][a-z0-9-]{1,62}$/),
+  pluginVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  platformVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  nodeMajor: z.number().int().positive(),
+  postgresMajor: z.number().int().positive(),
+  deployment: z.enum(['native', 'docker-compose']),
+  result: z.enum(['passed', 'failed']),
+  runUrl: z.url(),
+  commit: z.string().regex(/^[0-9a-f]{40}$/),
+  testedAt: z.iso.datetime(),
+});
+
+export const pluginCompatibilityReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  results: z.array(pluginCompatibilityResultSchema),
 });
 
 export const pluginRegistryEntrySchema = z.object({

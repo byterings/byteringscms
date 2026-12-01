@@ -95,10 +95,18 @@ jobs:
           COMPAT_POSTGRES_MAJOR: ${{ matrix.postgres }}
           COMPAT_DEPLOYMENT: ${{ matrix.deployment }}
         run: node scripts/create-compatibility-evidence.mjs
+      - name: Create first-party plugin compatibility evidence
+        env:
+          COMPAT_NODE_MAJOR: ${{ matrix.node }}
+          COMPAT_POSTGRES_MAJOR: ${{ matrix.postgres }}
+          COMPAT_DEPLOYMENT: ${{ matrix.deployment }}
+        run: node scripts/create-plugin-compatibility-evidence.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: compatibility-${{ matrix.deployment }}-node${{ matrix.node }}-postgres${{ matrix.postgres }}
-          path: compatibility-*.json
+          path: |
+            compatibility-*.json
+            plugin-compatibility-*.json
           if-no-files-found: error
 
   publish-images:
@@ -147,14 +155,21 @@ jobs:
           merge-multiple: true
       - name: Verify coverage and create compatibility report
         run: node scripts/merge-compatibility-evidence.mjs
+      - name: Build the first-party plugin artifact and registry
+        run: node scripts/build-plugin-release.mjs
       - name: Publish release with compatibility report
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-compatibility.json --generate-notes
+        run: >-
+          gh release create "$GITHUB_REF_NAME"
+          release-assets/release-compatibility.json
+          release-assets/cms-publishing.json
+          release-assets/plugin-registry.json
+          --generate-notes
       - uses: actions/upload-artifact@v4
         with:
-          name: release-compatibility-report
-          path: release-compatibility.json
+          name: release-lifecycle-assets
+          path: release-assets/*.json
           if-no-files-found: error
 
   publish-npm:
@@ -174,13 +189,15 @@ jobs:
           scope: '@bytecontent'
       - uses: actions/download-artifact@v4
         with:
-          name: release-compatibility-report
-          path: .
+          name: release-lifecycle-assets
+          path: release-assets
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: cp release-compatibility.json packages/cli/release-support.json
-      - run: cp release-compatibility.json packages/create-bytecontent/release-support.json
+      - run: cp release-assets/release-compatibility.json packages/cli/release-support.json
+      - run: cp release-assets/release-compatibility.json packages/create-bytecontent/release-support.json
+      - run: cp release-assets/plugin-registry.json packages/cli/plugin-registry.json
       - run: node scripts/check-release-versions.mjs
+      - run: node scripts/check-release-metadata.mjs packages/cli/release-support.json packages/cli/plugin-registry.json
       - name: Publish packages that need a new npm version
         run: node scripts/publish-npm-packages.mjs
         env:
