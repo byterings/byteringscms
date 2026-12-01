@@ -14,7 +14,9 @@ Platform releases are tagged `vX.Y.Z`, matching
 
 Pushing a `v*` tag starts `.github/workflows/release-compatibility.yml`. It
 checks native tests and Docker Compose readiness against Node.js 24 and
-PostgreSQL 17, creates a report with the CI run URL and commit, and attaches
+PostgreSQL 17. The Docker check also mounts a digest-pinned plugin and requires
+the API logs to confirm it was accepted. Native isolated lock tests and the
+plugin behavior suite run in CI. It creates a report with the CI run URL and commit, and attaches
 the report to the GitHub release. The report distinguishes actual passing
 test combinations from declared support ranges. The workflow then publishes
 versioned API and Admin images to GHCR.
@@ -69,15 +71,16 @@ without a compatibility report are not described as tested. The
 the source checkout, but it is not remotely installable or updatable from the
 CLI yet.
 
-For native source checkouts, `plugin:install <directory>` and
+For native and Docker installations, `plugin:install <directory>` and
 `plugin:update <directory>` validate the manifest, reject symlinks, show the
 declared capabilities and source digest, and require explicit trust approval.
 The source is staged and installed atomically; version/digest pins are stored
 in `.bytecontent/plugins.lock.json`. `plugins:verify` detects later file or
 manifest edits, declared platform ranges are checked, and the API verifies the
 pin before loading code. Plugin dependencies must be bundled; dependency
-installation is rejected. Restart the API after a change. These commands do
-not accept remote URLs and do not configure Docker plugin persistence.
+installation is rejected. Docker installs persist through read-only Compose
+bind mounts and restart the API automatically; native installs need a manual
+restart. These commands do not accept remote URLs.
 
 Plugins are trusted server-side code, not sandboxed extensions. A public
 submission flow, publisher identity verification, signing keys, moderation,

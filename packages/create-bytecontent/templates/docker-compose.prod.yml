@@ -51,6 +51,8 @@ services:
       TENANT_MAX_MEDIA_BYTES: ${TENANT_MAX_MEDIA_BYTES:-0}
     volumes:
       - media:/data/storage
+      - ./plugins:/app/plugins:ro
+      - ./.bytecontent:/app/.bytecontent:ro
 
   admin:
     image: ghcr.io/byterings/bytecontent-admin:${BYTECONTENT_VERSION:-0.1.0}

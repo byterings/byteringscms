@@ -122,19 +122,19 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   validated bundled static catalog are added. `marketplace:search` and
   `marketplace:show` display publisher/capabilities and avoid implying tests
   when a listing has no release.
-- R-1102: Native source checkouts can install/update a reviewed local plugin
-  directory after an explicit trust prompt. The CLI rejects symlink entries,
-  stages file replacement, records version/digest pins, and verifies later
-  edits. The API verifies locked plugin content and version before loading it.
-  Remote artifact install/update and Docker plugin persistence remain
-  outstanding.
+- R-1102: Native and Docker installations can install/update a reviewed local
+  plugin directory after an explicit trust prompt. The CLI rejects symlink
+  entries, stages file replacement, records version/digest pins, and verifies
+  later edits. The API verifies locked plugin content/version before loading;
+  Compose bind mounts persist plugin files and pins. Remote catalog artifact
+  install/update and release workflows for third-party plugins remain open.
 
 ## Pending
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.
-- R-1102–R-1103: Remote integrity-checked artifact install/update and plugin
-  compatibility release testing.
+- R-1102–R-1103: Remote catalog artifact install/update and plugin release
+  compatibility testing.
 - R-1202–R-1203: Marketplace publishing/refresh, remote install/update flow,
   publisher identity/review/revocation operations, and a user-facing browsing
   experience beyond CLI search/detail commands.

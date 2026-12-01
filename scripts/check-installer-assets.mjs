@@ -12,6 +12,14 @@ const files = [
     'infrastructure/docker/postgres/init-prod/01-app-role.sh',
     'packages/create-bytecontent/templates/infrastructure/docker/postgres/init-prod/01-app-role.sh',
   ],
+  [
+    'plugins/cms-publishing/plugin.json',
+    'packages/create-bytecontent/templates/plugins/cms-publishing/plugin.json',
+  ],
+  [
+    'plugins/cms-publishing/index.js',
+    'packages/create-bytecontent/templates/plugins/cms-publishing/index.js',
+  ],
 ];
 
 for (const [source, template] of files) {

@@ -116,7 +116,7 @@ export async function installLocalPlugin(
   sourcePath: string,
   update: boolean,
   confirm: (question: string) => Promise<boolean>,
-): Promise<void> {
+): Promise<boolean> {
   const root = resolve(rootPath);
   const plugin = await inspectPlugin(sourcePath);
   const target = join(root, 'plugins', plugin.manifest.id);
@@ -131,7 +131,7 @@ export async function installLocalPlugin(
     ))
   ) {
     console.log('Cancelled; no plugin files were changed.');
-    return;
+    return false;
   }
 
   const suffix = randomUUID();
@@ -156,10 +156,10 @@ export async function installLocalPlugin(
     await ensureRealDirectory(dirname(lockPath));
     temporaryLock = `${lockPath}.tmp-${suffix}`;
     await writeFile(temporaryLock, `${JSON.stringify(lock, null, 2)}\n`, {
-      mode: 0o600,
+      mode: 0o644,
       flag: 'wx',
     });
-    await chmod(temporaryLock, 0o600);
+    await chmod(temporaryLock, 0o644);
     let installedNew = false;
     let movedPrevious = false;
     try {
@@ -177,9 +177,8 @@ export async function installLocalPlugin(
       throw error;
     }
     if (current) await rm(previous, { recursive: true, force: true });
-    console.log(
-      `${plugin.manifest.id}@${plugin.manifest.version} recorded. Restart the API to load it.`,
-    );
+    console.log(`${plugin.manifest.id}@${plugin.manifest.version} pinned.`);
+    return true;
   } catch (error) {
     await rm(staging, { recursive: true, force: true });
     if (temporaryLock) await rm(temporaryLock, { force: true });

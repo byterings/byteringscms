@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -54,6 +54,7 @@ describe('trusted local plugin lifecycle', () => {
       version: '1.0.0',
       sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
+    expect((await stat(join(root, '.bytecontent', 'plugins.lock.json'))).mode & 0o777).toBe(0o644);
   });
 
   it('atomically replaces an installed plugin when the reviewed version changes', async () => {

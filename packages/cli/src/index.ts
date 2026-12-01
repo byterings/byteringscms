@@ -21,6 +21,7 @@ import {
   installDocker,
   installSource,
   migrateSource,
+  restartDockerApi,
   resolveEnvPath,
   setupOwner,
   startServices,
@@ -85,6 +86,15 @@ program
       (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : undefined) ??
       program.opts<{ url: string }>().url;
     const checks = await runDoctor(process.cwd(), url);
+    const pinnedPlugins = await verifyLockedPlugins(process.cwd());
+    checks.push({
+      name: 'Plugin integrity',
+      status: pinnedPlugins.some((plugin) => !plugin.valid) ? 'fail' : 'pass',
+      detail:
+        pinnedPlugins.length === 0
+          ? 'no pinned local plugins'
+          : `${pinnedPlugins.filter((plugin) => plugin.valid).length}/${pinnedPlugins.length} pinned plugin(s) match their lock file`,
+    });
     if (opts.json) console.log(JSON.stringify({ checks }, null, 2));
     else {
       for (const check of checks) {
@@ -204,15 +214,22 @@ for (const [command, updating] of [
   program
     .command(`${command} <directory>`)
     .description(
-      `${updating ? 'Update' : 'Install'} a locally reviewed plugin into a native source checkout`,
+      `${updating ? 'Update' : 'Install'} a locally reviewed plugin into a native or Docker installation`,
     )
     .action(async (directory: string) => {
-      if ((await detectDeployment(process.cwd())) !== 'native') {
+      const deployment = await detectDeployment(process.cwd());
+      if (deployment !== 'native' && deployment !== 'docker-compose') {
         throw new CliError(
-          'Local plugin installation currently requires a native source checkout. Docker plugin persistence is not configured yet.',
+          'Run this command inside a ByteContent source or Docker installation directory.',
         );
       }
-      await installLocalPlugin(process.cwd(), directory, updating, confirm);
+      const changed = await installLocalPlugin(process.cwd(), directory, updating, confirm);
+      if (changed && deployment === 'docker-compose') {
+        await restartDockerApi(process.cwd());
+        console.log('The Docker API restarted and verified its plugin lock pins.');
+      } else if (changed) {
+        console.log('Restart the native API service to load the plugin.');
+      }
     });
 }
 

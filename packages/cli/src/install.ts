@@ -314,6 +314,25 @@ export async function startServices(rootPath: string, mode: InstallMode): Promis
   });
 }
 
+export async function restartDockerApi(rootPath: string): Promise<void> {
+  const env = { ...process.env };
+  for (const key of [
+    'DATABASE_URL',
+    'POSTGRES_PASSWORD',
+    'APP_DB_PASSWORD',
+    'SETUP_TOKEN',
+    'S3_SECRET_ACCESS_KEY',
+  ]) {
+    delete env[key];
+  }
+  await run(
+    'docker',
+    ['compose', '--env-file', '.env.production', '-f', 'docker-compose.prod.yml', 'restart', 'api'],
+    resolve(rootPath),
+    env,
+  );
+}
+
 export async function setupOwner(
   baseUrl: string,
   adminUrl = process.env.ADMIN_URL ?? baseUrl,

@@ -67,6 +67,7 @@ jobs:
           pnpm lint
           pnpm typecheck
           pnpm build
+          pnpm --filter @bytecontent/api test:isolated
           pnpm test
           pnpm test:e2e
       - name: Docker Compose build and readiness
@@ -79,12 +80,14 @@ jobs:
           COOKIE_SECURE: 'false'
         run: |
           printf 'POSTGRES_PASSWORD=%s\nAPP_DB_PASSWORD=%s\nSETUP_TOKEN=%s\nDOMAIN=%s\nCOOKIE_SECURE=%s\n' "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" "$SETUP_TOKEN" "$DOMAIN" "$COOKIE_SECURE" > .env.release-test
+          node scripts/create-plugin-lock.mjs cms-publishing
           docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml up -d --build postgres api admin
           for attempt in $(seq 1 60); do
             if docker compose --env-file .env.release-test -f docker-compose.prod.yml exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
             if [ "$attempt" -eq 60 ]; then docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml logs; exit 1; fi
             sleep 5
           done
+          docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml logs api | grep -F 'Loaded plugin cms-publishing@'
           docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml down -v
       - name: Create compatibility evidence
         env:

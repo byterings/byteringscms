@@ -32,8 +32,9 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
   bundled, schema-validated static catalog; a listing is not installable or
   tested unless it has an immutable artifact digest and matching evidence.
   Native local plugin installs are version/digest-pinned and checked by the API
-  before loading; remote marketplace installs and Docker plugin persistence
-  require more release infrastructure.
+  before loading; Docker Compose mounts those files and pins persistently.
+  Remote marketplace installs still require a release artifact and publisher
+  workflow.
 
 ## Repository layout (target)
 
