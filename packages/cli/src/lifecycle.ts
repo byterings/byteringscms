@@ -40,6 +40,11 @@ export async function detectDeployment(
   cwd: string,
 ): Promise<'native' | 'docker-compose' | 'unknown'> {
   const root = resolve(cwd);
+  if (
+    (await exists(join(root, '.env.production'))) &&
+    (await exists(join(root, 'docker-compose.prod.yml')))
+  )
+    return 'docker-compose';
   if ((await exists(join(root, 'pnpm-workspace.yaml'))) && (await exists(join(root, 'apps/api'))))
     return 'native';
   if (await exists(join(root, 'docker-compose.prod.yml'))) return 'docker-compose';
@@ -104,12 +109,18 @@ export async function runDoctor(cwd: string, baseUrl: string): Promise<DoctorChe
     await checkApiReady(baseUrl),
   ];
   if (deployment === 'docker-compose') checks.push(await checkDocker());
-  if (deployment === 'native') {
-    const envFile = join(resolve(cwd), '.env');
+  if (deployment === 'native' || deployment === 'docker-compose') {
+    const envFile = join(
+      resolve(cwd),
+      deployment === 'docker-compose' ? '.env.production' : '.env',
+    );
+    const present = await exists(envFile);
     checks.push({
       name: 'Environment file',
-      status: (await exists(envFile)) ? 'pass' : 'fail',
-      detail: (await exists(envFile)) ? '.env exists (contents not displayed)' : '.env is missing',
+      status: present ? 'pass' : 'fail',
+      detail: present
+        ? `${deployment === 'docker-compose' ? '.env.production' : '.env'} exists (contents not displayed)`
+        : `${deployment === 'docker-compose' ? '.env.production' : '.env'} is missing`,
     });
   }
   return checks;

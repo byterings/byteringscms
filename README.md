@@ -827,6 +827,40 @@ pnpm db:deploy
 pnpm dev
 ```
 
+### Guided source installation
+
+The source installer creates one protected root `.env`, checks a
+PostgreSQL application-role connection, and asks before applying migrations.
+The database and non-superuser application role must already exist.
+
+```bash
+pnpm install
+pnpm build
+node packages/cli/dist/index.js install --mode source
+node packages/cli/dist/index.js start
+```
+
+In a second terminal, run `node packages/cli/dist/index.js setup` to create the
+first tenant and administrator. The password and database URL are entered
+without echo. `start` runs the API and Admin Studio; the Admin Studio receives
+only its API URL, not database credentials or the setup token.
+
+### Guided Docker Compose installation
+
+From a repository checkout with Docker Engine and Compose v2 available:
+
+```bash
+pnpm install
+pnpm build
+node packages/cli/dist/index.js install --mode docker
+```
+
+The installer asks for a public DNS name, generates database passwords and a
+one-time setup token, writes `.env.production` with restrictive permissions,
+then asks before starting services and applying migrations. The DNS name must
+point to the server, and ports 80 and 443 must be reachable for HTTPS. The
+installer waits for readiness and creates the first administrator.
+
 ### Common commands
 
   Command                Purpose
@@ -850,9 +884,9 @@ node packages/cli/dist/index.js doctor
 
 The version command reports the CLI/platform versions and published release
 compatibility evidence. `doctor` checks the Node.js support range, detects a
-source or Compose checkout, and checks API readiness. Setup and update
-commands are being added in the lifecycle roadmap; they are not available
-yet.
+source or Compose installation, checks its environment file and API readiness,
+and verifies Docker daemon access for Compose deployments. Setup and migration
+commands are available. Platform and plugin update commands are still pending.
 
 The API exposes `GET /api/v1/health` (liveness) and
 `GET /api/v1/health/ready` (readiness, checks the database).

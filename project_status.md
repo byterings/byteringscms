@@ -28,6 +28,18 @@ Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
 | Playwright end-to-end (`pnpm test:e2e`) | 10 passed |
 | `pnpm audit --prod` | no known vulnerabilities |
 
+## Lifecycle CLI verification (2026-12-01)
+
+| Check | Result |
+| ----- | ------ |
+| CLI unit tests | 16 passed |
+| Shared contract tests | 22 passed |
+| CLI lint, typecheck, build | pass |
+| Production and source-override Compose config validation | pass |
+| Native database integration tests | not run; PostgreSQL is not reachable in this environment |
+| Docker image build/start | not run; Docker daemon access is denied in this environment |
+| Release compatibility workflow | added; awaits a tagged GitHub release run |
+
 ---
 
 ## Completed
@@ -87,19 +99,22 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
   compatibility evidence workflow are implemented. The workflow needs a
   tagged GitHub release run before it can provide live evidence.
-- R-1004: Initial `version` and `doctor` commands are implemented. Database,
-  migration, and full update diagnostics remain to be added.
+- R-1002/R-1003: Guided source and checkout-based Docker installers are
+  implemented. The standalone `npx create-bytecontent` Docker installer and
+  deployment with published images remain to be completed.
+- R-1004: Initial `version` and `doctor` commands are implemented. Migration
+  state and full update diagnostics remain to be added.
 
 ## Pending
-- R-1002–R-1006: Native/Docker installation, diagnostics, safe updates, and
-  CLI distribution/update guidance.
+- R-1005–R-1006: Safe platform updates and CLI distribution/update guidance.
 - R-1101–R-1103: Plugin package metadata, integrity-checked operator install
   and updates, and release compatibility testing.
 - R-1201–R-1203: Static plugin registry, marketplace experience, and
   publisher/review operations. Requires explicit trust and operations policy.
 - Final logo and brand colours to replace the starter brand in `docs/brand/` and the Admin Studio tokens.
 - First SaaS pilot (Phase 9 stage 2/3 infrastructure).
-- Run `docker compose -f docker-compose.prod.yml up --build` on a Docker host.
+- Run a production Compose build/start on a Docker host (the local CLI exists,
+  but the daemon is inaccessible in this environment).
 - Merge `dev` into `main` and push when approved.
 
 The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
@@ -117,3 +132,5 @@ None.
   `%LOCALAPPDATA%\byterings\pgclient`; set `PG_BIN` to run the restore drill.
 - Workspace checks use Node.js 25.6.1 in this environment; CI and the declared
   supported major are Node.js 24 (`.nvmrc`).
+- PostgreSQL at localhost:5432 and the Docker daemon are not reachable from
+  this execution environment; config-only and package tests are available.

@@ -8,12 +8,26 @@ Two supported paths: **Docker Compose** (recommended for servers) and a
 Requirements: Docker Engine 24+ with Compose v2, a DNS name pointing to the
 server, ports 80/443 open.
 
+After checking out the repository, the guided path is:
+
+```bash
+pnpm install
+pnpm build
+node packages/cli/dist/index.js install --mode docker
+```
+
+It generates `.env.production` with random secrets and restrictive file
+permissions, validates the Compose configuration, asks before starting
+services (which applies migrations), waits for HTTPS readiness, and guides
+first-administrator creation. Keep `.env.production` out of source control.
+
 ```bash
 git clone <repository> bytecontent && cd bytecontent
 cp .env.production.example .env.production
 # Edit .env.production: DOMAIN, POSTGRES_PASSWORD, APP_DB_PASSWORD,
 # SETUP_TOKEN (generate with: openssl rand -base64 32)
-docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f docker-compose.prod.yml pull
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d
 ```
 
 What starts:
@@ -61,6 +75,21 @@ It deletes expired sessions, prunes audit events older than
 ## 2. Native install
 
 Requirements: Node.js 24.x, pnpm 10, PostgreSQL 17.x.
+
+The guided installer assumes that PostgreSQL and a non-superuser application
+role already exist. From the repository root, run:
+
+```bash
+pnpm install
+pnpm build
+node packages/cli/dist/index.js install --mode source
+node packages/cli/dist/index.js start
+```
+
+The installer checks the database URL before writing a protected root `.env`
+and asks before migrations. Run `node packages/cli/dist/index.js setup` in a
+second terminal for the initial tenant and administrator. Database URLs and
+passwords are entered without echo.
 
 ```bash
 pnpm install

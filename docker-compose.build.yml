@@ -1,0 +1,6 @@
+# Source-checkout override used by developers and the release test workflow.
+services:
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+  admin:
+    build: { context: ., dockerfile: apps/admin/Dockerfile }

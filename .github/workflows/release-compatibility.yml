@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   compatibility:
@@ -74,13 +75,13 @@ jobs:
           COOKIE_SECURE: 'false'
         run: |
           printf 'POSTGRES_PASSWORD=%s\nAPP_DB_PASSWORD=%s\nSETUP_TOKEN=%s\nDOMAIN=%s\nCOOKIE_SECURE=%s\n' "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" "$SETUP_TOKEN" "$DOMAIN" "$COOKIE_SECURE" > .env.release-test
-          docker compose --env-file .env.release-test -f docker-compose.prod.yml up -d --build postgres api admin
+          docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml up -d --build postgres api admin
           for attempt in $(seq 1 60); do
             if docker compose --env-file .env.release-test -f docker-compose.prod.yml exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
-            if [ "$attempt" -eq 60 ]; then docker compose --env-file .env.release-test -f docker-compose.prod.yml logs; exit 1; fi
+            if [ "$attempt" -eq 60 ]; then docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml logs; exit 1; fi
             sleep 5
           done
-          docker compose --env-file .env.release-test -f docker-compose.prod.yml down -v
+          docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml down -v
       - name: Create compatibility evidence
         env:
           COMPAT_NODE_MAJOR: ${{ matrix.node }}
@@ -92,6 +93,40 @@ jobs:
           name: compatibility-${{ matrix.deployment }}-node${{ matrix.node }}-postgres${{ matrix.postgres }}
           path: compatibility-*.json
           if-no-files-found: error
+
+  publish-images:
+    needs: compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Set image names
+        id: image
+        run: |
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          version=$(node -p "require('./packages/cli/release-support.json').platformVersion")
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.image.outputs.owner }}/bytecontent-api:${{ steps.image.outputs.version }}
+            ghcr.io/${{ steps.image.outputs.owner }}/bytecontent-api:latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/admin/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.image.outputs.owner }}/bytecontent-admin:${{ steps.image.outputs.version }}
+            ghcr.io/${{ steps.image.outputs.owner }}/bytecontent-admin:latest
 
   publish-evidence:
     needs: compatibility

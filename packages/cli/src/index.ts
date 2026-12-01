@@ -6,12 +6,22 @@
  * --api-key / BYTECONTENT_API_KEY (an API key with metadata scopes).
  */
 import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Command } from 'commander';
 import { createClient, PlatformError, type PlatformClient } from '@bytecontent/sdk';
 import { CliError, diffSchema, exportSchema, formatPlan, pushSchema, writeTypes } from './commands';
-import { loadReleaseSupport, runDoctor } from './lifecycle';
+import { detectDeployment, loadReleaseSupport, runDoctor } from './lifecycle';
+import {
+  defaultEnvFile,
+  installDocker,
+  installSource,
+  migrateSource,
+  resolveEnvPath,
+  setupOwner,
+  startServices,
+} from './install';
 
 const cliPackage = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
   version: string;
@@ -56,14 +66,22 @@ program
 program
   .command('doctor')
   .description('Check runtime support, installation, Docker, and API readiness')
-  .option(
-    '--url <url>',
-    'API base URL',
-    process.env.BYTECONTENT_URL ?? process.env.API_URL ?? 'http://localhost:4000',
-  )
+  .option('--url <url>', 'API base URL')
+  .option('--env-file <file>', 'Environment file to inspect')
   .option('--json', 'Print machine-readable checks')
-  .action(async (opts: { url: string; json?: boolean }) => {
-    const checks = await runDoctor(process.cwd(), opts.url);
+  .action(async (opts: { url?: string; envFile?: string; json?: boolean }) => {
+    const deployment = await detectDeployment(process.cwd());
+    const envFile =
+      opts.envFile ?? defaultEnvFile(deployment === 'docker-compose' ? 'docker' : 'source');
+    const envPath = resolveEnvPath(process.cwd(), envFile);
+    if (existsSync(envPath)) process.loadEnvFile(envPath);
+    const url =
+      opts.url ??
+      process.env.BYTECONTENT_URL ??
+      process.env.API_URL ??
+      (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : undefined) ??
+      program.opts<{ url: string }>().url;
+    const checks = await runDoctor(process.cwd(), url);
     if (opts.json) console.log(JSON.stringify({ checks }, null, 2));
     else {
       for (const check of checks) {
@@ -72,6 +90,56 @@ program
       }
     }
     if (checks.some((check) => check.status === 'fail')) process.exitCode = 1;
+  });
+
+program
+  .command('install')
+  .description('Configure a native source or Docker Compose installation')
+  .option('--mode <mode>', 'Installation mode: source or docker', 'source')
+  .action(async (opts: { mode: string }) => {
+    if (opts.mode === 'source') await installSource(process.cwd());
+    else if (opts.mode === 'docker') await installDocker(process.cwd());
+    else throw new CliError('Installation mode must be source or docker.');
+  });
+
+program
+  .command('migrate')
+  .description('Apply pending database migrations to a native installation')
+  .action(async () => migrateSource(process.cwd()));
+
+program
+  .command('start')
+  .description('Start the native services or Docker Compose deployment')
+  .option('--mode <mode>', 'Installation mode: source or docker')
+  .action(async (opts: { mode?: string }) => {
+    const detected = await detectDeployment(process.cwd());
+    const mode = opts.mode ?? (detected === 'docker-compose' ? 'docker' : 'source');
+    if (mode !== 'source' && mode !== 'docker') {
+      throw new CliError('Installation mode must be source or docker.');
+    }
+    await startServices(process.cwd(), mode);
+  });
+
+program
+  .command('setup')
+  .description('Create the first tenant and administrator for this installation')
+  .option(
+    '--url <url>',
+    'API base URL',
+    process.env.BYTECONTENT_URL ?? process.env.API_URL ?? 'http://localhost:4000',
+  )
+  .option('--env-file <file>', 'Environment file containing SETUP_TOKEN', '')
+  .action(async (opts: { url: string; envFile: string }) => {
+    const detected = await detectDeployment(process.cwd());
+    const envFile =
+      opts.envFile || defaultEnvFile(detected === 'docker-compose' ? 'docker' : 'source');
+    process.loadEnvFile(resolveEnvPath(process.cwd(), envFile));
+    const baseUrl =
+      process.env.BYTECONTENT_URL ??
+      process.env.API_URL ??
+      (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : opts.url);
+    // Keep the shared contract as the authoritative first-admin validation.
+    await setupOwner(baseUrl, process.env.ADMIN_URL ?? baseUrl);
   });
 
 function client(): PlatformClient {
