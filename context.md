@@ -26,6 +26,11 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
   runtime management and Docker image management have different adapters.
 - **Release compatibility:** versioned platform and plugin metadata reports
   supported ranges separately from CI-tested combinations (ADR-029).
+  Docker updates must verify the release report, save database/media backups,
+  ask before migration-bearing rollout, and check readiness. Native updates
+  remain an operator-managed Git/runtime workflow. Plugin discovery uses a
+  bundled, schema-validated static catalog; a listing is not installable or
+  tested unless it has an immutable artifact digest and matching evidence.
 
 ## Repository layout (target)
 

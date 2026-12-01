@@ -1,8 +1,10 @@
 {
   "name": "@bytecontent/sdk",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "TypeScript client for the platform REST API.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

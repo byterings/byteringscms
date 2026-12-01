@@ -14,6 +14,7 @@ import {
   type PluginApi,
   type PluginInfo,
   type PluginManifest,
+  type PluginManifestInput,
   type PluginModule,
 } from '@bytecontent/contracts';
 import { AuditService } from '../audit/audit.service';
@@ -119,7 +120,7 @@ export class PluginsService implements OnModuleInit {
   }
 
   /** Registers an in-process plugin (used by tests and embedding applications). */
-  registerModule(manifest: PluginManifest, mod: PluginModule): void {
+  registerModule(manifest: PluginManifestInput, mod: PluginModule): void {
     this.plugins.set(manifest.id, this.register(pluginManifestSchema.parse(manifest), mod));
   }
 

@@ -75,7 +75,7 @@ services:
 
   # Daily housekeeping: docker compose --env-file .env.production -f docker-compose.prod.yml run --rm maintenance
   maintenance:
-    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.0}
     profiles: ['jobs']
     depends_on:
       postgres: { condition: service_healthy }

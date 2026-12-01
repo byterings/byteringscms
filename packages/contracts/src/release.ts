@@ -14,6 +14,8 @@ export const releaseSupportSchema = z.object({
   schemaVersion: z.literal(1),
   platformVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   cliVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  sdkVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  contractsVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   support: z.object({
     node: z.object({ supportedMajorVersions: z.array(z.number().int().positive()).min(1) }),
     postgres: z.object({ supportedMajorVersions: z.array(z.number().int().positive()).min(1) }),

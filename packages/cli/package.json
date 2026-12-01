@@ -1,8 +1,13 @@
 {
   "name": "@bytecontent/cli",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "description": "Developer CLI: schema export/diff/push, type generation, templates.",
   "main": "dist/commands.js",
   "types": "dist/commands.d.ts",
@@ -11,7 +16,8 @@
   },
   "files": [
     "dist",
-    "release-support.json"
+    "release-support.json",
+    "plugin-registry.json"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

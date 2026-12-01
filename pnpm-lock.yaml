@@ -233,6 +233,19 @@ importers:
         specifier: ^3
         version: 3.2.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)
 
+  packages/create-bytecontent:
+    dependencies:
+      '@bytecontent/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@types/node':
+        specifier: ^24
+        version: 24.19.2
+      vitest:
+        specifier: ^3
+        version: 3.2.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)
+
   packages/sdk:
     dependencies:
       '@bytecontent/contracts':

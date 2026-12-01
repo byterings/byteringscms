@@ -7,6 +7,8 @@ describe('releaseSupportSchema', () => {
       schemaVersion: 1,
       platformVersion: '1.2.3',
       cliVersion: '1.2.3',
+      sdkVersion: '1.2.3',
+      contractsVersion: '1.2.3',
       support: {
         node: { supportedMajorVersions: [24] },
         postgres: { supportedMajorVersions: [17] },
@@ -35,6 +37,8 @@ describe('releaseSupportSchema', () => {
       schemaVersion: 1,
       platformVersion: '1.2.3',
       cliVersion: '1.2.3',
+      sdkVersion: '1.2.3',
+      contractsVersion: '1.2.3',
       support: {
         node: { supportedMajorVersions: [24] },
         postgres: { supportedMajorVersions: [17] },

@@ -12,6 +12,9 @@ import { createInterface } from 'node:readline/promises';
 import { Command } from 'commander';
 import { createClient, PlatformError, type PlatformClient } from '@bytecontent/sdk';
 import { CliError, diffSchema, exportSchema, formatPlan, pushSchema, writeTypes } from './commands';
+import { formatPlugin, loadPluginRegistry, searchPlugins } from './marketplace';
+import { updateDocker } from './updater';
+import { installLocalPlugin, listLockedPlugins, verifyLockedPlugins } from './plugins';
 import { detectDeployment, loadReleaseSupport, runDoctor } from './lifecycle';
 import {
   defaultEnvFile,
@@ -140,6 +143,116 @@ program
       (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : opts.url);
     // Keep the shared contract as the authoritative first-admin validation.
     await setupOwner(baseUrl, process.env.ADMIN_URL ?? baseUrl);
+  });
+
+program
+  .command('marketplace:search [query]')
+  .description('Search the bundled plugin directory and show tested release availability')
+  .action(async (query?: string) => {
+    const registry = await loadPluginRegistry();
+    const matches = searchPlugins(registry, query);
+    if (matches.length === 0) return console.log('No plugins match this search.');
+    for (const plugin of matches) {
+      console.log(`${plugin.id.padEnd(24)} ${plugin.name} (${plugin.releases.length} releases)`);
+    }
+    console.log(`Catalog updated ${registry.updatedAt}. Use marketplace:show <id> for details.`);
+  });
+
+program
+  .command('marketplace:show <id>')
+  .description('Inspect publisher, capabilities, artifacts, and compatibility evidence')
+  .action(async (id: string) => {
+    const registry = await loadPluginRegistry();
+    const plugin = registry.plugins.find((entry) => entry.id === id);
+    if (!plugin) throw new CliError(`Plugin ${id} is not listed in the bundled catalog.`);
+    console.log(formatPlugin(plugin));
+  });
+
+program
+  .command('plugins:list')
+  .description('List locally pinned plugins and their content digests')
+  .action(async () => {
+    const lock = await listLockedPlugins(process.cwd());
+    const entries = Object.entries(lock.plugins);
+    if (entries.length === 0)
+      return console.log('No plugins are pinned in .bytecontent/plugins.lock.json.');
+    for (const [id, plugin] of entries) {
+      console.log(
+        `${id}@${plugin.version}  sha256:${plugin.sha256}  installed ${plugin.installedAt}`,
+      );
+    }
+  });
+
+program
+  .command('plugins:verify')
+  .description('Check installed local plugin files against their recorded SHA-256 digests')
+  .action(async () => {
+    const results = await verifyLockedPlugins(process.cwd());
+    if (results.length === 0) return console.log('No locally pinned plugins to verify.');
+    for (const result of results) {
+      console.log(
+        `${result.valid ? '✓' : '✗'} ${result.id}: ${result.valid ? 'matches lock' : 'digest/version mismatch or files missing'}`,
+      );
+    }
+    if (results.some((result) => !result.valid)) process.exitCode = 1;
+  });
+
+for (const [command, updating] of [
+  ['plugin:install', false],
+  ['plugin:update', true],
+] as const) {
+  program
+    .command(`${command} <directory>`)
+    .description(
+      `${updating ? 'Update' : 'Install'} a locally reviewed plugin into a native source checkout`,
+    )
+    .action(async (directory: string) => {
+      if ((await detectDeployment(process.cwd())) !== 'native') {
+        throw new CliError(
+          'Local plugin installation currently requires a native source checkout. Docker plugin persistence is not configured yet.',
+        );
+      }
+      await installLocalPlugin(process.cwd(), directory, updating, confirm);
+    });
+}
+
+program
+  .command('update:guide')
+  .description('Show supported Node.js and CLI update instructions for this installation')
+  .action(async () => {
+    const release = await loadReleaseSupport();
+    const supported = release.support.node.supportedMajorVersions.join(', ');
+    const deployment = await detectDeployment(process.cwd());
+    console.log(`Supported Node.js major versions: ${supported}`);
+    console.log(`Current Node.js: ${process.version}`);
+    console.log(`Current CLI: ${cliPackage.version}`);
+    console.log(
+      'Update a globally installed CLI with: npm install --global @bytecontent/cli@latest',
+    );
+    console.log('With nvm, update Node.js with: nvm install 24 && nvm use 24');
+    if (deployment === 'docker-compose') {
+      console.log(
+        'Update a Docker installation with: bytecontent update --mode docker --version <release>',
+      );
+    } else if (deployment === 'native') {
+      console.log(
+        'For a source checkout, follow docs/operations/releases.md and back up before migrations.',
+      );
+    }
+  });
+
+program
+  .command('update')
+  .description('Back up and update a Docker Compose installation to a tested release')
+  .requiredOption('--version <version>', 'Target ByteContent platform release')
+  .option('--mode <mode>', 'Installation mode: docker', 'docker')
+  .action(async (opts: { version: string; mode: string }) => {
+    if (opts.mode !== 'docker') {
+      throw new CliError(
+        'Automated updates currently support Docker Compose installations only. Use bytecontent update:guide for native source checkouts.',
+      );
+    }
+    await updateDocker(process.cwd(), opts.version, confirm);
   });
 
 function client(): PlatformClient {

@@ -861,6 +861,12 @@ then asks before starting services and applying migrations. The DNS name must
 point to the server, and ports 80 and 443 must be reachable for HTTPS. The
 installer waits for readiness and creates the first administrator.
 
+After the installer package and images are published, the short path will be
+`npx create-bytecontent`. It requires Node.js 24, Docker Engine, Compose v2,
+and a public DNS name. The release workflow publishes versioned images and a
+compatibility report; publishing the npm package requires the repository's
+release credentials to be configured.
+
 ### Common commands
 
   Command                Purpose
@@ -880,13 +886,34 @@ installation with:
 ```bash
 node packages/cli/dist/index.js version
 node packages/cli/dist/index.js doctor
+node packages/cli/dist/index.js update:guide
+node packages/cli/dist/index.js marketplace:search
+node packages/cli/dist/index.js marketplace:show cms-publishing
+node packages/cli/dist/index.js plugins:list
+node packages/cli/dist/index.js plugins:verify
 ```
 
 The version command reports the CLI/platform versions and published release
 compatibility evidence. `doctor` checks the Node.js support range, detects a
 source or Compose installation, checks its environment file and API readiness,
-and verifies Docker daemon access for Compose deployments. Setup and migration
-commands are available. Platform and plugin update commands are still pending.
+and verifies Docker daemon access for Compose deployments. `update:guide`
+shows supported Node.js and CLI update commands. On a Docker installation,
+`bytecontent update --version X.Y.Z` checks the release compatibility report,
+backs up the database and media volume, asks before applying migrations, pins
+the image version, and checks readiness. Native source updates remain an
+operator workflow documented in `docs/operations/releases.md`.
+
+`marketplace:search` and `marketplace:show` browse the bundled static plugin
+catalog. Listings include capabilities and publisher information; compatibility
+is claimed only for a release with a matching report and SHA-256 artifact
+digest. A listing without a release is informational and cannot be installed
+from the marketplace yet. In a native source checkout, `plugin:install
+<directory>` and `plugin:update <directory>` can install locally reviewed code
+after explicit confirmation. The CLI records version and digest pins in
+`.bytecontent/plugins.lock.json`; `plugins:verify` checks files against those
+pins. Restart the API after changes. Plugins execute with API process
+privileges, so install only reviewed, trusted code. Docker plugin persistence
+and remote marketplace artifact install/update are not enabled yet.
 
 The API exposes `GET /api/v1/health` (liveness) and
 `GET /api/v1/health/ready` (readiness, checks the database).

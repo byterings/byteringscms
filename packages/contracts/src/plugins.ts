@@ -28,8 +28,47 @@ export const pluginManifestSchema = z.object({
     .string()
     .regex(/^[\w./-]+\.c?js$/)
     .default('index.js'),
+  platform: z
+    .object({
+      minVersion: z
+        .string()
+        .regex(/^\d+\.\d+\.\d+$/)
+        .optional(),
+      maxVersion: z
+        .string()
+        .regex(/^\d+\.\d+\.\d+$/)
+        .optional(),
+    })
+    .default({}),
+  dependencies: z.record(z.string(), z.string().regex(/^\d+\.\d+\.\d+$/)).default({}),
 });
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
+export type PluginManifestInput = z.input<typeof pluginManifestSchema>;
+
+export const pluginReleaseSchema = z.object({
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  artifactUrl: z.url(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  testedPlatformVersions: z.array(z.string().regex(/^\d+\.\d+\.\d+$/)),
+  testedNodeMajors: z.array(z.number().int().positive()),
+  compatibilityReportUrl: z.url().optional(),
+});
+
+export const pluginRegistryEntrySchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]{1,62}$/),
+  name: z.string().min(1).max(120),
+  description: z.string().max(2000),
+  publisher: z.string().min(1).max(120),
+  repository: z.url(),
+  capabilities: z.array(pluginCapabilitySchema),
+  releases: z.array(pluginReleaseSchema),
+});
+export const pluginRegistrySchema = z.object({
+  schemaVersion: z.literal(1),
+  updatedAt: z.iso.datetime(),
+  plugins: z.array(pluginRegistryEntrySchema),
+});
+export type PluginRegistry = z.infer<typeof pluginRegistrySchema>;
 
 export const pluginInfoSchema = z.object({
   id: z.string(),

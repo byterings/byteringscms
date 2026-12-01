@@ -2,5 +2,10 @@
 services:
   api:
     build: { context: ., dockerfile: apps/api/Dockerfile }
+    pull_policy: build
   admin:
     build: { context: ., dockerfile: apps/admin/Dockerfile }
+    pull_policy: build
+  maintenance:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    pull_policy: build

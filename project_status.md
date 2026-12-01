@@ -32,12 +32,16 @@ Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
 
 | Check | Result |
 | ----- | ------ |
-| CLI unit tests | 16 passed |
+| CLI unit tests | 24 passed |
 | Shared contract tests | 22 passed |
-| CLI lint, typecheck, build | pass |
+| Standalone installer tests | 2 passed |
+| Full workspace build, lint, typecheck, format check | pass |
+| Release version and installer asset checks | pass |
 | Production and source-override Compose config validation | pass |
+| CLI browse/update guide commands | manually exercised |
 | Native database integration tests | not run; PostgreSQL is not reachable in this environment |
 | Docker image build/start | not run; Docker daemon access is denied in this environment |
+| Runtime version | Node.js 25.6.1; project supports Node.js 24 |
 | Release compatibility workflow | added; awaits a tagged GitHub release run |
 
 ---
@@ -100,17 +104,38 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   compatibility evidence workflow are implemented. The workflow needs a
   tagged GitHub release run before it can provide live evidence.
 - R-1002/R-1003: Guided source and checkout-based Docker installers are
-  implemented. The standalone `npx create-bytecontent` Docker installer and
-  deployment with published images remain to be completed.
+  implemented. Standalone `create-bytecontent` code and versioned image
+  publishing are implemented; public npm/registry setup and Docker-host run
+  remain external release steps.
 - R-1004: Initial `version` and `doctor` commands are implemented. Migration
   state and full update diagnostics remain to be added.
+- R-1005: Docker `update --version` now requires a passing release report,
+  captures database and media backups with SHA-256 metadata, asks before the
+  migration-bearing rollout, and checks readiness. If rollout fails it restores
+  the prior image pin and attempts to restart the prior containers; database
+  migrations still need backup restore if they are incompatible with that image.
+  Native checkout updates remain documented operator steps.
+- R-1006: `update:guide` shows Node.js and npm CLI update commands. npm
+  publication still requires the release workflow and external npm credentials.
+- R-1101/R-1201/R-1202: Shared plugin artifact/compatibility schemas and a
+  validated bundled static catalog are added. `marketplace:search` and
+  `marketplace:show` display publisher/capabilities and avoid implying tests
+  when a listing has no release.
+- R-1102: Native source checkouts can install/update a reviewed local plugin
+  directory after an explicit trust prompt. The CLI rejects symlink entries,
+  stages file replacement, records version/digest pins, and verifies later
+  edits. Remote artifact install/update, Docker plugin persistence and automatic
+  API-side lock enforcement remain outstanding.
 
 ## Pending
-- R-1005–R-1006: Safe platform updates and CLI distribution/update guidance.
-- R-1101–R-1103: Plugin package metadata, integrity-checked operator install
-  and updates, and release compatibility testing.
-- R-1201–R-1203: Static plugin registry, marketplace experience, and
-  publisher/review operations. Requires explicit trust and operations policy.
+- R-1001–R-1004: Release CI evidence, installers, doctor, and package
+  publishing remain dependent on a tagged CI release, Docker host, npm token,
+  and public GHCR image visibility.
+- R-1102–R-1103: Remote integrity-checked artifact install/update and plugin
+  compatibility release testing.
+- R-1202–R-1203: Marketplace publishing/refresh, remote install/update flow,
+  publisher identity/review/revocation operations, and a user-facing browsing
+  experience beyond CLI search/detail commands.
 - Final logo and brand colours to replace the starter brand in `docs/brand/` and the Admin Studio tokens.
 - First SaaS pilot (Phase 9 stage 2/3 infrastructure).
 - Run a production Compose build/start on a Docker host (the local CLI exists,
@@ -119,9 +144,10 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 
 The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
 backed by release CI evidence; registry listings and semver ranges alone do
-not establish that a combination was tested. The CLI now also reports
-release/runtime support and performs initial diagnostics; installation,
-updates, and plugin distribution remain pending.
+not establish that a combination was tested. Installation and Docker update
+code are implemented but need a tagged release and Docker-host execution for
+operational confirmation. Plugin browsing is implemented; publishing,
+installation, and updates remain pending.
 
 ## Blockers
 None.
