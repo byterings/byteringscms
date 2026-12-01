@@ -23,6 +23,7 @@ import { type TenantContext } from '../common/request-context';
 import { APP_ENV } from '../config/config.module';
 import { type Env } from '../config/env';
 import { TenantDb, type Tx } from '../database/tenant-db.service';
+import { readPluginPins, verifyPluginPin } from './plugin-integrity';
 
 interface LoadedPlugin {
   manifest: PluginManifest;
@@ -70,6 +71,16 @@ export class PluginsService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     const dir = this.pluginsDir();
     if (!existsSync(dir)) return;
+    let pins: Awaited<ReturnType<typeof readPluginPins>>;
+    try {
+      pins = await readPluginPins(dir);
+    } catch (error) {
+      this.logger.error(
+        `Plugin lock file is invalid; no plugins will be loaded: ${(error as Error).message}`,
+      );
+      return;
+    }
+    const pendingPins = new Set(Object.keys(pins));
     for (const entry of (await readdir(dir)).sort()) {
       const manifestPath = join(dir, entry, 'plugin.json');
       if (!existsSync(manifestPath)) continue;
@@ -77,6 +88,10 @@ export class PluginsService implements OnModuleInit {
         const manifest = pluginManifestSchema.parse(
           JSON.parse(await readFile(manifestPath, 'utf8')),
         );
+        if (!(await verifyPluginPin(join(dir, entry), manifest.id, manifest.version, pins))) {
+          throw new Error(`installed files do not match the version/digest pin for ${manifest.id}`);
+        }
+        pendingPins.delete(manifest.id);
         const main = resolve(dir, entry, manifest.main);
         if (!main.startsWith(resolve(dir, entry) + sep))
           throw new Error('main must stay inside the plugin directory');
@@ -89,6 +104,7 @@ export class PluginsService implements OnModuleInit {
         this.logger.error(`Failed to load plugin ${entry}: ${(error as Error).message}`);
       }
     }
+    for (const id of pendingPins) this.logger.error(`Pinned plugin ${id} is missing from ${dir}`);
   }
 
   private register(manifest: PluginManifest, mod: PluginModule): LoadedPlugin {

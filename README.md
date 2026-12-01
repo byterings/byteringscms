@@ -911,7 +911,8 @@ from the marketplace yet. In a native source checkout, `plugin:install
 <directory>` and `plugin:update <directory>` can install locally reviewed code
 after explicit confirmation. The CLI records version and digest pins in
 `.bytecontent/plugins.lock.json`; `plugins:verify` checks files against those
-pins. Restart the API after changes. Plugins execute with API process
+pins, and the API checks the same pins before loading plugin code. Restart the
+API after changes. Plugins execute with API process
 privileges, so install only reviewed, trusted code. Docker plugin persistence
 and remote marketplace artifact install/update are not enabled yet.
 

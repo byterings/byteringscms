@@ -10,6 +10,7 @@
     "lint": "eslint src test scripts",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "test": "prisma generate && vitest run",
+    "test:isolated": "vitest run --config vitest.unit.config.ts",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

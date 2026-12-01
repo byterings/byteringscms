@@ -31,6 +31,9 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
   remain an operator-managed Git/runtime workflow. Plugin discovery uses a
   bundled, schema-validated static catalog; a listing is not installable or
   tested unless it has an immutable artifact digest and matching evidence.
+  Native local plugin installs are version/digest-pinned and checked by the API
+  before loading; remote marketplace installs and Docker plugin persistence
+  require more release infrastructure.
 
 ## Repository layout (target)
 

@@ -74,9 +74,10 @@ For native source checkouts, `plugin:install <directory>` and
 declared capabilities and source digest, and require explicit trust approval.
 The source is staged and installed atomically; version/digest pins are stored
 in `.bytecontent/plugins.lock.json`. `plugins:verify` detects later file or
-manifest edits, and declared platform ranges are checked. Plugin dependencies
-must be bundled; dependency installation is rejected. Restart the API after a change. These commands do not accept
-remote URLs and do not configure Docker plugin persistence.
+manifest edits, declared platform ranges are checked, and the API verifies the
+pin before loading code. Plugin dependencies must be bundled; dependency
+installation is rejected. Restart the API after a change. These commands do
+not accept remote URLs and do not configure Docker plugin persistence.
 
 Plugins are trusted server-side code, not sandboxed extensions. A public
 submission flow, publisher identity verification, signing keys, moderation,

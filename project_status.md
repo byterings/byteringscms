@@ -33,6 +33,7 @@ Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
 | Check | Result |
 | ----- | ------ |
 | CLI unit tests | 24 passed |
+| Isolated API plugin integrity tests | 3 passed |
 | Shared contract tests | 22 passed |
 | Standalone installer tests | 2 passed |
 | Full workspace build, lint, typecheck, format check | pass |
@@ -124,8 +125,9 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 - R-1102: Native source checkouts can install/update a reviewed local plugin
   directory after an explicit trust prompt. The CLI rejects symlink entries,
   stages file replacement, records version/digest pins, and verifies later
-  edits. Remote artifact install/update, Docker plugin persistence and automatic
-  API-side lock enforcement remain outstanding.
+  edits. The API verifies locked plugin content and version before loading it.
+  Remote artifact install/update and Docker plugin persistence remain
+  outstanding.
 
 ## Pending
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
