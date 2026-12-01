@@ -84,14 +84,25 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
-None
+- R-1001: Support policy and release metadata. ADR-029 accepted; requirements
+  and rollout milestones recorded. Implementation not yet verified.
 
 ## Pending
-- Installer and CLI: `npx create-bytecontent` for npm/pnpm/yarn/bun, database prompts with a connection check, one root `.env`, `bytecontent dev/start/setup/migrate/doctor` (awaiting approval).
+- R-1002–R-1006: Native/Docker installation, diagnostics, safe updates, and
+  CLI distribution/update guidance.
+- R-1101–R-1103: Plugin package metadata, integrity-checked operator install
+  and updates, and release compatibility testing.
+- R-1201–R-1203: Static plugin registry, marketplace experience, and
+  publisher/review operations. Requires explicit trust and operations policy.
 - Final logo and brand colours to replace the starter brand in `docs/brand/` and the Admin Studio tokens.
 - First SaaS pilot (Phase 9 stage 2/3 infrastructure).
 - Run `docker compose -f docker-compose.prod.yml up --build` on a Docker host.
 - Merge `dev` into `main` and push when approved.
+
+The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
+backed by release CI evidence; registry listings and semver ranges alone do
+not establish that a combination was tested. The existing CLI remains a
+schema/configuration tool until lifecycle milestones are implemented.
 
 ## Blockers
 None.
