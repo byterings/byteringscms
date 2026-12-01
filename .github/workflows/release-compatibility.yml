@@ -1,0 +1,111 @@
+name: Release compatibility
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  compatibility:
+    name: ${{ matrix.deployment }} / Node ${{ matrix.node }} / PostgreSQL ${{ matrix.postgres }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24]
+        postgres: [17]
+        deployment: [native, docker-compose]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://byterings:byterings@localhost:5432/byterings_test
+      PG_BIN: /usr/lib/postgresql/17/bin
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+      - name: Verify release tag
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./packages/cli/release-support.json').platformVersion")"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Native setup and verification
+        if: matrix.deployment == 'native'
+        run: |
+          pnpm --filter @bytecontent/api db:setup-local
+          pnpm format:check
+          pnpm lint
+          pnpm typecheck
+          pnpm build
+          pnpm test
+          pnpm test:e2e
+      - name: Docker Compose build and readiness
+        if: matrix.deployment == 'docker-compose'
+        env:
+          POSTGRES_PASSWORD: release-test-superuser
+          APP_DB_PASSWORD: release-test-app-password
+          SETUP_TOKEN: release-test-setup-token-123456789
+          DOMAIN: localhost
+          COOKIE_SECURE: 'false'
+        run: |
+          printf 'POSTGRES_PASSWORD=%s\nAPP_DB_PASSWORD=%s\nSETUP_TOKEN=%s\nDOMAIN=%s\nCOOKIE_SECURE=%s\n' "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" "$SETUP_TOKEN" "$DOMAIN" "$COOKIE_SECURE" > .env.release-test
+          docker compose --env-file .env.release-test -f docker-compose.prod.yml up -d --build postgres api admin
+          for attempt in $(seq 1 60); do
+            if docker compose --env-file .env.release-test -f docker-compose.prod.yml exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
+            if [ "$attempt" -eq 60 ]; then docker compose --env-file .env.release-test -f docker-compose.prod.yml logs; exit 1; fi
+            sleep 5
+          done
+          docker compose --env-file .env.release-test -f docker-compose.prod.yml down -v
+      - name: Create compatibility evidence
+        env:
+          COMPAT_NODE_MAJOR: ${{ matrix.node }}
+          COMPAT_POSTGRES_MAJOR: ${{ matrix.postgres }}
+          COMPAT_DEPLOYMENT: ${{ matrix.deployment }}
+        run: node scripts/create-compatibility-evidence.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compatibility-${{ matrix.deployment }}-node${{ matrix.node }}-postgres${{ matrix.postgres }}
+          path: compatibility-*.json
+          if-no-files-found: error
+
+  publish-evidence:
+    needs: compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: compatibility-*
+          path: release-evidence
+          merge-multiple: true
+      - name: Verify coverage and create compatibility report
+        run: node scripts/merge-compatibility-evidence.mjs
+      - name: Publish release with compatibility report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-compatibility.json --generate-notes

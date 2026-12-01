@@ -5,10 +5,17 @@
  * Connection: --url / BYTECONTENT_URL (default http://localhost:4000) and
  * --api-key / BYTECONTENT_API_KEY (an API key with metadata scopes).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Command } from 'commander';
 import { createClient, PlatformError, type PlatformClient } from '@bytecontent/sdk';
 import { CliError, diffSchema, exportSchema, formatPlan, pushSchema, writeTypes } from './commands';
+import { loadReleaseSupport, runDoctor } from './lifecycle';
+
+const cliPackage = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
+  version: string;
+};
 
 const program = new Command();
 
@@ -21,6 +28,51 @@ program
     'API key (or set BYTECONTENT_API_KEY)',
     process.env.BYTECONTENT_API_KEY,
   );
+
+program
+  .command('version')
+  .description('Show CLI, platform release, and Node.js support versions')
+  .option('--json', 'Print machine-readable version information')
+  .action(async (opts: { json?: boolean }) => {
+    const release = await loadReleaseSupport();
+    const info = {
+      cliVersion: cliPackage.version,
+      platformVersion: release.platformVersion,
+      nodeVersion: process.version,
+      supportedNodeMajors: release.support.node.supportedMajorVersions,
+      testedCombinations: release.compatibilityEvidence.results,
+    };
+    if (opts.json) console.log(JSON.stringify(info, null, 2));
+    else {
+      console.log(`ByteContent CLI ${info.cliVersion}`);
+      console.log(`Platform release ${info.platformVersion}`);
+      console.log(
+        `Node.js ${info.nodeVersion} (supported major versions: ${info.supportedNodeMajors.join(', ')})`,
+      );
+      console.log(`Published compatibility results: ${info.testedCombinations.length}`);
+    }
+  });
+
+program
+  .command('doctor')
+  .description('Check runtime support, installation, Docker, and API readiness')
+  .option(
+    '--url <url>',
+    'API base URL',
+    process.env.BYTECONTENT_URL ?? process.env.API_URL ?? 'http://localhost:4000',
+  )
+  .option('--json', 'Print machine-readable checks')
+  .action(async (opts: { url: string; json?: boolean }) => {
+    const checks = await runDoctor(process.cwd(), opts.url);
+    if (opts.json) console.log(JSON.stringify({ checks }, null, 2));
+    else {
+      for (const check of checks) {
+        const icon = check.status === 'pass' ? '✓' : check.status === 'warn' ? '!' : '✗';
+        console.log(`${icon} ${check.name}: ${check.detail}`);
+      }
+    }
+    if (checks.some((check) => check.status === 'fail')) process.exitCode = 1;
+  });
 
 function client(): PlatformClient {
   const { url, apiKey } = program.opts<{ url: string; apiKey?: string }>();

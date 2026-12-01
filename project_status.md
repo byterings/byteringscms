@@ -84,8 +84,11 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
-- R-1001: Support policy and release metadata. ADR-029 accepted; requirements
-  and rollout milestones recorded. Implementation not yet verified.
+- R-1001: Support policy schema, CLI version reporting, and a release-tag
+  compatibility evidence workflow are implemented. The workflow needs a
+  tagged GitHub release run before it can provide live evidence.
+- R-1004: Initial `version` and `doctor` commands are implemented. Database,
+  migration, and full update diagnostics remain to be added.
 
 ## Pending
 - R-1002–R-1006: Native/Docker installation, diagnostics, safe updates, and
@@ -101,8 +104,9 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 
 The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
 backed by release CI evidence; registry listings and semver ranges alone do
-not establish that a combination was tested. The existing CLI remains a
-schema/configuration tool until lifecycle milestones are implemented.
+not establish that a combination was tested. The CLI now also reports
+release/runtime support and performs initial diagnostics; installation,
+updates, and plugin distribution remain pending.
 
 ## Blockers
 None.
@@ -111,4 +115,5 @@ None.
 - Native PostgreSQL 17 via `scripts/local-postgres.ps1` (no Docker).
 - PostgreSQL 17 client tools (pg_dump/pg_restore/psql) in
   `%LOCALAPPDATA%\byterings\pgclient`; set `PG_BIN` to run the restore drill.
-- Node.js 26 locally; CI uses Node 24 LTS (`.nvmrc`).
+- Workspace checks use Node.js 25.6.1 in this environment; CI and the declared
+  supported major are Node.js 24 (`.nvmrc`).

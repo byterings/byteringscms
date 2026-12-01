@@ -60,7 +60,7 @@ It deletes expired sessions, prunes audit events older than
 
 ## 2. Native install
 
-Requirements: Node.js 22+ (24 LTS recommended), pnpm 10, PostgreSQL 16+.
+Requirements: Node.js 24.x, pnpm 10, PostgreSQL 17.x.
 
 ```bash
 pnpm install

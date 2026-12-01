@@ -10,7 +10,8 @@
     "bytecontent": "dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "release-support.json"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

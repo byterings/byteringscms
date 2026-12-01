@@ -794,8 +794,8 @@ confidently misleads the next developer.
 
 ## 17. Prerequisites
 
--   Node.js 22+ (24 LTS recommended) and pnpm 10 (`npm i -g pnpm@10`)
--   PostgreSQL 16+ (Docker Compose, a native install, or
+-   Node.js 24.x and pnpm 10 (`npm i -g pnpm@10`)
+-   PostgreSQL 17.x (Docker Compose, a native install, or
     `scripts/local-postgres.ps1` on Windows without admin rights)
 -   Git
 -   Docker Desktop (optional; for containerized Postgres and production
@@ -839,6 +839,20 @@ pnpm dev
   `pnpm format`          Format with Prettier
   `pnpm db:deploy`       Apply database migrations
   `pnpm db:migrate`      Create a new migration from schema changes (dev)
+
+After building the workspace, inspect the release support policy and local
+installation with:
+
+```bash
+node packages/cli/dist/index.js version
+node packages/cli/dist/index.js doctor
+```
+
+The version command reports the CLI/platform versions and published release
+compatibility evidence. `doctor` checks the Node.js support range, detects a
+source or Compose checkout, and checks API readiness. Setup and update
+commands are being added in the lifecycle roadmap; they are not available
+yet.
 
 The API exposes `GET /api/v1/health` (liveness) and
 `GET /api/v1/health/ready` (readiness, checks the database).
