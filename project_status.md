@@ -67,7 +67,16 @@ with no known vulnerabilities.
 Plugin hooks now check for a matching entity and event before opening a tenant
 database transaction, avoiding unrelated installation lookups. The regression
 test is recorded in the API plugin runtime suite. The isolated API plugin suite
-passes (5 tests); the PostgreSQL-backed record suite remains for CI verification.
+passes (6 tests); the PostgreSQL-backed record suite remains for CI verification.
+
+## Release workflow fixes (2026-12-02)
+
+An empty optional `S3_ENDPOINT` from Docker Compose is treated as unset, while
+malformed non-empty endpoints remain invalid. The release compatibility native
+job installs Playwright Chromium before running end-to-end tests. Environment
+tests (6), isolated API plugin tests (6), API typecheck, changed-file lint, and
+workspace formatting passed. Docker readiness and the CI browser download await
+the next release compatibility run.
 
 ---
 

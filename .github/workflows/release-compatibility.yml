@@ -59,6 +59,9 @@ jobs:
         run: node scripts/check-installer-assets.mjs
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        if: matrix.deployment == 'native'
+        run: pnpm --filter @byterings-dev/admin exec playwright install --with-deps chromium
       - name: Native setup and verification
         if: matrix.deployment == 'native'
         run: |

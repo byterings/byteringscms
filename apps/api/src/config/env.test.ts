@@ -22,6 +22,14 @@ describe('parseEnv', () => {
     ).toEqual(['http://a.test', 'http://b.test']);
   });
 
+  it('treats an empty optional S3 endpoint as unset', () => {
+    expect(parseEnv({ ...base, S3_ENDPOINT: '' }).S3_ENDPOINT).toBeUndefined();
+  });
+
+  it('rejects a malformed non-empty S3 endpoint', () => {
+    expect(() => parseEnv({ ...base, S3_ENDPOINT: 'not-a-url' })).toThrow(/S3_ENDPOINT/);
+  });
+
   it('rejects invalid values with readable issues', () => {
     expect(() => parseEnv({ ...base, PORT: 'abc' })).toThrow(EnvValidationError);
     try {
