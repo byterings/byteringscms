@@ -55,6 +55,8 @@ lockfile entries, and publishing scripts use the new scope. Build, typecheck,
 lint, formatting, contracts/CLI/API isolated tests, release metadata checks,
 and Compose configuration checks pass. No npm package has been published yet;
 Actions still needs its publishing credentials and a tagged release run.
+The CI and release compatibility workflows generate Prisma Client before
+running the local database setup script; the GitHub Actions rerun is pending.
 
 ---
 

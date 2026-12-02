@@ -58,6 +58,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma client
+        run: pnpm --filter @byterings-dev/api db:generate
+
       - name: Create application database role
         run: pnpm --filter @byterings-dev/api db:setup-local
 

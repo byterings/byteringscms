@@ -62,6 +62,7 @@ jobs:
       - name: Native setup and verification
         if: matrix.deployment == 'native'
         run: |
+          pnpm --filter @byterings-dev/api db:generate
           pnpm --filter @byterings-dev/api db:setup-local
           pnpm format:check
           pnpm lint
