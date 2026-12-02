@@ -5,7 +5,7 @@ import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/pro
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { parseEnv } from 'node:util';
-import { releaseSupportSchema } from '@bytecontent/contracts';
+import { releaseSupportSchema } from '@byterings-dev/contracts';
 
 function captured(
   command: string,

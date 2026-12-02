@@ -9,8 +9,8 @@ import {
   configEntitySchema,
   type ConfigDocument,
   type ConfigPlan,
-} from '@bytecontent/contracts';
-import { generateTypes, type PlatformClient } from '@bytecontent/sdk';
+} from '@byterings-dev/contracts';
+import { generateTypes, type PlatformClient } from '@byterings-dev/sdk';
 
 export const ENTITIES_DIR = 'entities';
 

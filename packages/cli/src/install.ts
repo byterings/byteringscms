@@ -3,7 +3,7 @@ import { access, chmod, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { setupRequestSchema } from '@bytecontent/contracts';
+import { setupRequestSchema } from '@byterings-dev/contracts';
 
 export type InstallMode = 'source' | 'docker';
 
@@ -266,13 +266,13 @@ export async function startServices(rootPath: string, mode: InstallMode): Promis
       ),
     ),
   );
-  const api = spawn('pnpm', ['--filter', '@bytecontent/api', 'dev'], {
+  const api = spawn('pnpm', ['--filter', '@byterings-dev/api', 'dev'], {
     cwd: root,
     env: process.env,
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
-  const admin = spawn('pnpm', ['--filter', '@bytecontent/admin', 'dev'], {
+  const admin = spawn('pnpm', ['--filter', '@byterings-dev/admin', 'dev'], {
     cwd: root,
     env: {
       ...common,

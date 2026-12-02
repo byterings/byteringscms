@@ -5,7 +5,7 @@ import {
   type ApiKeyInfo,
   type ApiKeyScope,
   type CreatedApiKey,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';

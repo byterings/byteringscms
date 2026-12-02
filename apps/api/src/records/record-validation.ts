@@ -1,4 +1,9 @@
-import { type FieldType, roleAtLeast, type Role, validateFieldValue } from '@bytecontent/contracts';
+import {
+  type FieldType,
+  roleAtLeast,
+  type Role,
+  validateFieldValue,
+} from '@byterings-dev/contracts';
 import { type Field } from '@prisma/client';
 import { HttpStatus } from '@nestjs/common';
 import { AppError } from '../common/app-error';

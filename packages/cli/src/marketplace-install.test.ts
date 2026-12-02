@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releaseSupportSchema } from '@bytecontent/contracts';
+import { releaseSupportSchema } from '@byterings-dev/contracts';
 import { postgresMajorFromVersionNumber, verifyPluginReleaseEvidence } from './marketplace-install';
 
 const target = {

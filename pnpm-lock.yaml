@@ -42,7 +42,7 @@ importers:
 
   apps/admin:
     dependencies:
-      '@bytecontent/contracts':
+      '@byterings-dev/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@hookform/resolvers':
@@ -103,7 +103,7 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1168.0
         version: 3.1168.0
-      '@bytecontent/contracts':
+      '@byterings-dev/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@nestjs/common':
@@ -155,10 +155,10 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
-      '@bytecontent/cli':
+      '@byterings-dev/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@bytecontent/sdk':
+      '@byterings-dev/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       '@nestjs/cli':
@@ -206,10 +206,10 @@ importers:
 
   packages/cli:
     dependencies:
-      '@bytecontent/contracts':
+      '@byterings-dev/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@bytecontent/sdk':
+      '@byterings-dev/sdk':
         specifier: workspace:*
         version: link:../sdk
       commander:
@@ -235,7 +235,7 @@ importers:
 
   packages/create-bytecontent:
     dependencies:
-      '@bytecontent/contracts':
+      '@byterings-dev/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:
@@ -248,7 +248,7 @@ importers:
 
   packages/sdk:
     dependencies:
-      '@bytecontent/contracts':
+      '@byterings-dev/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:

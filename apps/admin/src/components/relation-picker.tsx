@@ -1,6 +1,6 @@
 'use client';
 
-import type { EntityDefinition, PageMeta, RecordItem } from '@bytecontent/contracts';
+import type { EntityDefinition, PageMeta, RecordItem } from '@byterings-dev/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';

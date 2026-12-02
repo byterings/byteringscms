@@ -5,7 +5,7 @@ import { access, chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/prom
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { setupRequestSchema } from '@bytecontent/contracts';
+import { setupRequestSchema } from '@byterings-dev/contracts';
 import { isValidDomain, makeEnvironment } from './config';
 
 const packageInfo = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { releaseSupportSchema, type ReleaseSupport } from '@bytecontent/contracts';
+import { releaseSupportSchema, type ReleaseSupport } from '@byterings-dev/contracts';
 
 export interface DoctorCheck {
   name: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import type { MediaItem, MediaKind, PageMeta } from '@bytecontent/contracts';
+import type { MediaItem, MediaKind, PageMeta } from '@byterings-dev/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api-client';
 

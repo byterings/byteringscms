@@ -1,5 +1,5 @@
 {
-  "name": "@bytecontent/api",
+  "name": "@byterings-dev/api",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1168.0",
-    "@bytecontent/contracts": "workspace:*",
+    "@byterings-dev/contracts": "workspace:*",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",
     "@nestjs/platform-express": "^11",
@@ -43,8 +43,8 @@
     "zod": "^4"
   },
   "devDependencies": {
-    "@bytecontent/cli": "workspace:*",
-    "@bytecontent/sdk": "workspace:*",
+    "@byterings-dev/cli": "workspace:*",
+    "@byterings-dev/sdk": "workspace:*",
     "@nestjs/cli": "^11",
     "@nestjs/testing": "^11",
     "@swc/cli": "^0.7",

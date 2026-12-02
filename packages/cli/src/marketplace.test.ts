@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { pluginRegistrySchema } from '@bytecontent/contracts';
+import { pluginRegistrySchema } from '@byterings-dev/contracts';
 import {
   decodePluginArtifact,
   formatPlugin,

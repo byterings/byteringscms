@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { pluginManifestSchema, type PluginManifest } from '@bytecontent/contracts';
+import { pluginManifestSchema, type PluginManifest } from '@byterings-dev/contracts';
 import { loadReleaseSupport } from './lifecycle';
 
 interface PluginLock {

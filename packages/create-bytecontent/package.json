@@ -1,6 +1,11 @@
 {
   "name": "create-bytecontent",
   "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/byterings/byteringscms.git",
+    "directory": "packages/create-bytecontent"
+  },
   "license": "MIT",
   "publishConfig": {
     "access": "public"
@@ -27,7 +32,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@bytecontent/contracts": "workspace:*"
+    "@byterings-dev/contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24",

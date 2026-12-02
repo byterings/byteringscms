@@ -62,12 +62,12 @@ jobs:
       - name: Native setup and verification
         if: matrix.deployment == 'native'
         run: |
-          pnpm --filter @bytecontent/api db:setup-local
+          pnpm --filter @byterings-dev/api db:setup-local
           pnpm format:check
           pnpm lint
           pnpm typecheck
           pnpm build
-          pnpm --filter @bytecontent/api test:isolated
+          pnpm --filter @byterings-dev/api test:isolated
           pnpm test
           pnpm test:e2e
       - name: Docker Compose build and readiness
@@ -186,7 +186,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
           registry-url: https://registry.npmjs.org
-          scope: '@bytecontent'
+          scope: '@byterings-dev'
       - uses: actions/download-artifact@v4
         with:
           name: release-lifecycle-assets

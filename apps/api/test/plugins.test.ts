@@ -1,7 +1,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type PluginApi } from '@bytecontent/contracts';
+import { type PluginApi } from '@byterings-dev/contracts';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PluginsService } from '../src/plugins/plugins.service';

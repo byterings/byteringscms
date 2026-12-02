@@ -1,6 +1,6 @@
 'use client';
 
-import type { EntityDefinition } from '@bytecontent/contracts';
+import type { EntityDefinition } from '@byterings-dev/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';

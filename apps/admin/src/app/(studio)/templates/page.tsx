@@ -6,7 +6,7 @@ import type {
   TemplateUpgradeRecord,
   UpgradeItem,
   UpgradePlan,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {

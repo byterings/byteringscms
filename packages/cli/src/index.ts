@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseEnv } from 'node:util';
 import { Command } from 'commander';
-import { createClient, PlatformError, type PlatformClient } from '@bytecontent/sdk';
+import { createClient, PlatformError, type PlatformClient } from '@byterings-dev/sdk';
 import { CliError, diffSchema, exportSchema, formatPlan, pushSchema, writeTypes } from './commands';
 import {
   formatPlugin,
@@ -331,7 +331,7 @@ program
     console.log(`Current Node.js: ${process.version}`);
     console.log(`Current CLI: ${cliPackage.version}`);
     console.log(
-      'Update a globally installed CLI with: npm install --global @bytecontent/cli@latest',
+      'Update a globally installed CLI with: npm install --global @byterings-dev/cli@latest',
     );
     console.log('With nvm, update Node.js with: nvm install 24 && nvm use 24');
     if (deployment === 'docker-compose') {

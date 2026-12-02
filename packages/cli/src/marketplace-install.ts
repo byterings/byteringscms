@@ -2,7 +2,7 @@ import {
   releaseSupportSchema,
   type PluginRegistry,
   type ReleaseSupport,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { spawn } from 'node:child_process';
 import { installLocalPlugin } from './plugins';
 import {

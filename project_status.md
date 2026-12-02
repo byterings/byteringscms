@@ -45,6 +45,17 @@ Branch: `clisetup` (lifecycle work; local commits are not pushed).
 | Runtime version | Node.js 25.6.1; project supports Node.js 24 |
 | Release compatibility workflow | added; awaits a tagged GitHub release run |
 
+## npm scope update (2026-12-02)
+
+The workspace and release pipeline now use the npm organization scope
+`@byterings-dev`. The publishable contracts, SDK, and CLI packages, plus the
+unscoped `create-bytecontent` installer, identify this GitHub repository in
+their npm metadata. All workspace imports, Docker build filters, CI filters,
+lockfile entries, and publishing scripts use the new scope. Build, typecheck,
+lint, formatting, contracts/CLI/API isolated tests, release metadata checks,
+and Compose configuration checks pass. No npm package has been published yet;
+Actions still needs its publishing credentials and a tagged release run.
+
 ---
 
 ## Completed
@@ -62,7 +73,7 @@ Branch: `clisetup` (lifecycle work; local commits are not pushed).
 | R-701 … R-705 | Media (local/S3 drivers, content sniffing), media library, public API, template engine, CMS template | `apps/api/src/{media,public-api,templates}`, `templates/cms` |
 | R-801 … R-802 | Template upgrade plans/apply/history, trusted plugins with capabilities, `cms-publishing` sample | `template-upgrade.service.ts`, `apps/api/src/plugins`, `plugins/` |
 | R-901 … R-904 | Dockerfiles + prod compose + Caddy, JSON logs with request ids, quotas/usage, maintenance job, backup/restore + drill, runbooks, security checklist | `apps/*/Dockerfile`, `docker-compose.prod.yml`, `scripts/`, `docs/operations/` |
-| R-1001 | Product named ByteContent (by ByteRings): `@bytecontent/*` packages, `bytecontent` CLI, MIT license (ADR-028), starter brand | `docs/brand/`, `LICENSE`, `docs/decisions/028-licensing-mit.md` |
+| R-1001 | Product named ByteContent (by ByteRings): `@byterings-dev/*` packages, `bytecontent` CLI, MIT license (ADR-028), starter brand | `docs/brand/`, `LICENSE`, `docs/decisions/028-licensing-mit.md` |
 
 Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 `record_engine`, `relationships`, `media_and_templates`,
@@ -81,7 +92,7 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 - The Admin Studio reaches the API through a runtime proxy route
   (`API_URL` read at runtime, not baked into the build).
 - Prisma blocks AI agents from `migrate reset`/`migrate dev`; migrations are
-  generated with `pnpm --filter @bytecontent/api db:new-migration <name>`
+  generated with `pnpm --filter @byterings-dev/api db:new-migration <name>`
   (`prisma migrate diff` + shadow database) and tests never wipe databases.
 - Backups/restores must use a role that bypasses RLS; restores keep owners.
 - `tar` is implemented in `scripts/lib/tar.mjs` (no host `tar` dependency).

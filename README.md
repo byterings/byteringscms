@@ -905,23 +905,21 @@ backs up the database and media volume, asks before applying migrations, pins
 the image version, and checks readiness. Native source updates remain an
 operator workflow documented in `docs/operations/releases.md`.
 
-`marketplace:search` and `marketplace:show` browse the bundled static plugin
-catalog. Listings include capabilities and publisher information; compatibility
-is claimed only for a release with a matching report and SHA-256 artifact
-digest. A listing without a release is informational and cannot be installed
-from the marketplace yet. Once a plugin release is listed, `marketplace:install
-<id> [version]` and `marketplace:update <id> [version]` download its immutable
-artifact, verify its digest and matching compatibility report, require an
-explicit trust prompt, pin the files, and restart Docker deployments. In a
-native or Docker installation,
+`marketplace:search` and `marketplace:show` browse the latest release catalog,
+falling back to the bundled catalog when offline. Listings include capabilities
+and publisher information; compatibility is claimed only for a release with a
+matching report and SHA-256 artifact digest. A listing without a release is
+informational and cannot be installed. `marketplace:install <id> [version]`
+and `marketplace:update <id> [version]` download a listed artifact, verify its
+digest and matching compatibility report, require an explicit trust prompt,
+pin the files, and restart Docker deployments. In a native or Docker installation,
 `plugin:install <directory>` and `plugin:update <directory>` can install locally reviewed code
 after explicit confirmation. The CLI records version and digest pins in
 `.bytecontent/plugins.lock.json`; `plugins:verify` checks files against those
 pins, and the API checks the same pins before loading plugin code. Docker
 installations persist plugin files and pins and restart the API automatically;
 native installs require an API restart. Plugins execute with API process
-privileges, so install only reviewed, trusted code. Remote marketplace
-artifact install/update is not enabled yet.
+privileges, so install only reviewed, trusted code.
 
 The API exposes `GET /api/v1/health` (liveness) and
 `GET /api/v1/health/ready` (readiness, checks the database).
@@ -940,7 +938,7 @@ non-superuser roles.
 ### SDK and CLI
 
 ``` ts
-import { createClient } from '@bytecontent/sdk';
+import { createClient } from '@byterings-dev/sdk';
 
 const client = createClient({ baseUrl: 'http://localhost:4000', apiKey: process.env.API_KEY });
 const products = await client.records<Product>('product').list({

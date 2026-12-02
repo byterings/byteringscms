@@ -3,7 +3,7 @@ import {
   parseFieldConfig,
   validateFieldValue,
   type FieldType,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { type Prisma } from '@prisma/client';
 import { AppError } from '../common/app-error';
 import { type Tx } from '../database/tenant-db.service';

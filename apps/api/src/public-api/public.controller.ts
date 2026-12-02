@@ -6,7 +6,7 @@ import {
   slugSchema,
   type RecordGetQuery,
   type RecordListQuery,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { type Response } from 'express';
 import { Public } from '../auth/auth.decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';

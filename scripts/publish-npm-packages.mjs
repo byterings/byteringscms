@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 
 const packages = [
-  ['@bytecontent/contracts', 'packages/contracts/package.json'],
-  ['@bytecontent/sdk', 'packages/sdk/package.json'],
-  ['@bytecontent/cli', 'packages/cli/package.json'],
+  ['@byterings-dev/contracts', 'packages/contracts/package.json'],
+  ['@byterings-dev/sdk', 'packages/sdk/package.json'],
+  ['@byterings-dev/cli', 'packages/cli/package.json'],
   ['create-bytecontent', 'packages/create-bytecontent/package.json'],
 ];
 

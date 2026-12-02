@@ -2,7 +2,7 @@ import {
   fieldConfigSchemas,
   type EntityDefinition,
   type FieldDefinition,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 
 function pascal(key: string): string {
   return key

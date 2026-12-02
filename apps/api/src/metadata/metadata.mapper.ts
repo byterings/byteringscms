@@ -2,7 +2,7 @@ import {
   type EntityDefinition,
   type FieldDefinition,
   type FieldType,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { type Entity, type Field } from '@prisma/client';
 
 export type EntityWithFields = Entity & { fields: Field[] };

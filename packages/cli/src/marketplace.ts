@@ -8,7 +8,7 @@ import {
   pluginRegistrySchema,
   type PluginArtifact,
   type PluginRegistry,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 
 const registryPath = join(__dirname, '..', 'plugin-registry.json');
 export const LIVE_REGISTRY_URL =

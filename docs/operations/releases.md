@@ -28,8 +28,10 @@ enable publication of the contracts, SDK, CLI, and installer to npm. Without
 those settings, the release workflow still verifies and publishes the GitHub
 release and images, but the `npx` installer will not be available from npm.
 
-`@bytecontent/contracts`, `@bytecontent/sdk`, and `@bytecontent/cli` have
-independent versions recorded in release metadata. The installer version
+`@byterings-dev/contracts`, `@byterings-dev/sdk`, and `@byterings-dev/cli` have
+independent versions recorded in release metadata. `create-bytecontent` is
+published as the unscoped installer command. All four packages identify this
+repository in their npm metadata for trusted-publisher configuration. The installer version
 tracks the platform release because it selects the matching container image.
 Never label a compatibility combination as tested unless its release report
 contains a passing result for that exact Node.js, PostgreSQL, and deployment

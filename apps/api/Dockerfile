@@ -9,9 +9,9 @@ WORKDIR /repo
 FROM base AS build
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm turbo run build --filter=@bytecontent/api...
+RUN pnpm turbo run build --filter=@byterings-dev/api...
 # Self-contained production bundle (workspace packages copied, dev deps dropped).
-RUN pnpm --filter @bytecontent/api deploy --prod --legacy /out \
+RUN pnpm --filter @byterings-dev/api deploy --prod --legacy /out \
  && cd /out && npx prisma generate
 
 FROM node:24-bookworm-slim AS runtime
