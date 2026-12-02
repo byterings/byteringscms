@@ -58,6 +58,12 @@ Actions still needs its publishing credentials and a tagged release run.
 The CI and release compatibility workflows generate Prisma Client before
 running the local database setup script; the GitHub Actions rerun is pending.
 
+## Dependency audit fix (2026-12-02)
+
+The transitive `effect` dependency is pinned to patched version 3.22.1 or newer
+through the workspace override. `pnpm audit --prod --audit-level high` passes
+with no known vulnerabilities.
+
 ---
 
 ## Completed
