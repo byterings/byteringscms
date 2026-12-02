@@ -78,6 +78,15 @@ tests (6), isolated API plugin tests (6), API typecheck, changed-file lint, and
 workspace formatting passed. Docker readiness and the CI browser download await
 the next release compatibility run.
 
+## v0.1.1 release alignment (2026-12-03)
+
+Release package manifests, support manifests, Docker defaults, and standalone
+installer templates are aligned to `0.1.1`. The Playwright browser install
+matches the test runner's Chromium build, and API environment parsing accepts
+Compose's empty optional `S3_ENDPOINT` while rejecting malformed non-empty
+URLs. Tagged compatibility evidence has not yet been produced for `v0.1.1`;
+the configured Git remote currently has only the `v0.1.0` tag.
+
 ---
 
 ## Completed
