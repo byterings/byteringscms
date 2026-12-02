@@ -58,8 +58,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma client
+        run: pnpm --filter @byterings-dev/api db:generate
+
       - name: Create application database role
-        run: pnpm --filter @bytecontent/api db:setup-local
+        run: pnpm --filter @byterings-dev/api db:setup-local
 
       - name: Dependency audit
         run: pnpm audit --prod --audit-level high
@@ -80,10 +83,10 @@ jobs:
         run: pnpm test
 
       - name: Install Playwright browser
-        run: pnpm --filter @bytecontent/admin exec playwright install --with-deps chromium
+        run: pnpm --filter @byterings-dev/admin exec playwright install --with-deps chromium
 
       - name: End-to-end tests
-        run: pnpm --filter @bytecontent/admin test:e2e
+        run: pnpm --filter @byterings-dev/admin test:e2e
 
       - name: Upload Playwright report
         if: failure()

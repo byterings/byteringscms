@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-01T00:00:00.000Z",
+  "plugins": [
+    {
+      "id": "cms-publishing",
+      "name": "CMS publishing helpers",
+      "description": "Sets publishedAt when content is first published and fills an empty SEO title.",
+      "publisher": "ByteRings",
+      "repository": "https://github.com/byterings/byteringscms/tree/dev/plugins/cms-publishing",
+      "capabilities": ["records:modify", "records:observe"],
+      "releases": []
+    }
+  ]
+}

@@ -14,14 +14,16 @@ import {
   type PluginApi,
   type PluginInfo,
   type PluginManifest,
+  type PluginManifestInput,
   type PluginModule,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
 import { type TenantContext } from '../common/request-context';
 import { APP_ENV } from '../config/config.module';
 import { type Env } from '../config/env';
 import { TenantDb, type Tx } from '../database/tenant-db.service';
+import { readPluginPins, verifyPluginPin } from './plugin-integrity';
 
 interface LoadedPlugin {
   manifest: PluginManifest;
@@ -69,6 +71,16 @@ export class PluginsService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     const dir = this.pluginsDir();
     if (!existsSync(dir)) return;
+    let pins: Awaited<ReturnType<typeof readPluginPins>>;
+    try {
+      pins = await readPluginPins(dir);
+    } catch (error) {
+      this.logger.error(
+        `Plugin lock file is invalid; no plugins will be loaded: ${(error as Error).message}`,
+      );
+      return;
+    }
+    const pendingPins = new Set(Object.keys(pins));
     for (const entry of (await readdir(dir)).sort()) {
       const manifestPath = join(dir, entry, 'plugin.json');
       if (!existsSync(manifestPath)) continue;
@@ -76,6 +88,10 @@ export class PluginsService implements OnModuleInit {
         const manifest = pluginManifestSchema.parse(
           JSON.parse(await readFile(manifestPath, 'utf8')),
         );
+        if (!(await verifyPluginPin(join(dir, entry), manifest.id, manifest.version, pins))) {
+          throw new Error(`installed files do not match the version/digest pin for ${manifest.id}`);
+        }
+        pendingPins.delete(manifest.id);
         const main = resolve(dir, entry, manifest.main);
         if (!main.startsWith(resolve(dir, entry) + sep))
           throw new Error('main must stay inside the plugin directory');
@@ -88,6 +104,7 @@ export class PluginsService implements OnModuleInit {
         this.logger.error(`Failed to load plugin ${entry}: ${(error as Error).message}`);
       }
     }
+    for (const id of pendingPins) this.logger.error(`Pinned plugin ${id} is missing from ${dir}`);
   }
 
   private register(manifest: PluginManifest, mod: PluginModule): LoadedPlugin {
@@ -119,7 +136,7 @@ export class PluginsService implements OnModuleInit {
   }
 
   /** Registers an in-process plugin (used by tests and embedding applications). */
-  registerModule(manifest: PluginManifest, mod: PluginModule): void {
+  registerModule(manifest: PluginManifestInput, mod: PluginModule): void {
     this.plugins.set(manifest.id, this.register(pluginManifestSchema.parse(manifest), mod));
   }
 
@@ -155,18 +172,35 @@ export class PluginsService implements OnModuleInit {
     return (await this.list(ctx)).find((p) => p.id === id)!;
   }
 
-  private async active(tx: Tx, tenantId: string, entityKey: string): Promise<LoadedPlugin[]> {
-    if (this.plugins.size === 0) return [];
+  private matching(entityKey: string, event: BeforeHook | AfterHook): LoadedPlugin[] {
+    return [...this.plugins.values()].filter((plugin) => {
+      if (plugin.manifest.entities && !plugin.manifest.entities.includes(entityKey)) return false;
+      const handlers = (BEFORE_HOOKS as readonly string[]).includes(event)
+        ? plugin.before.get(event as BeforeHook)
+        : plugin.after.get(event as AfterHook);
+      return !!handlers?.length;
+    });
+  }
+
+  private async active(
+    tx: Tx,
+    tenantId: string,
+    candidates: readonly LoadedPlugin[],
+  ): Promise<LoadedPlugin[]> {
+    if (candidates.length === 0) return [];
     const enabled = await tx.pluginInstallation.findMany({
-      where: { tenantId, enabled: true },
+      where: {
+        tenantId,
+        enabled: true,
+        pluginId: { in: candidates.map((plugin) => plugin.manifest.id) },
+      },
       select: { pluginId: true },
     });
     return enabled
-      .map((e) => this.plugins.get(e.pluginId))
-      .filter(
-        (p): p is LoadedPlugin =>
-          !!p && (!p.manifest.entities || p.manifest.entities.includes(entityKey)),
+      .map((installation) =>
+        candidates.find((plugin) => plugin.manifest.id === installation.pluginId),
       )
+      .filter((plugin): plugin is LoadedPlugin => !!plugin)
       .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
   }
 
@@ -184,7 +218,8 @@ export class PluginsService implements OnModuleInit {
     previous: Record<string, unknown> | null,
   ): Promise<Record<string, unknown>> {
     const changes: Record<string, unknown> = {};
-    for (const plugin of await this.active(tx, tenantId, entityKey)) {
+    const candidates = this.matching(entityKey, event);
+    for (const plugin of await this.active(tx, tenantId, candidates)) {
       for (const handler of plugin.before.get(event) ?? []) {
         try {
           const result = await withTimeout(
@@ -221,8 +256,17 @@ export class PluginsService implements OnModuleInit {
 
   /** Runs after-hooks once the change is committed; failures are logged only. */
   async runAfter(tenantId: string, event: AfterHook, payload: AfterHookPayload): Promise<void> {
-    if (this.plugins.size === 0) return;
-    const plugins = await this.db.run(tenantId, (tx) => this.active(tx, tenantId, payload.entity));
+    const candidates = this.matching(payload.entity, event);
+    if (candidates.length === 0) return;
+    let plugins: LoadedPlugin[];
+    try {
+      plugins = await this.db.run(tenantId, (tx) => this.active(tx, tenantId, candidates));
+    } catch (error) {
+      this.logger.warn(
+        `Could not load enabled plugins for ${event} on ${payload.entity}: ${(error as Error).message}`,
+      );
+      return;
+    }
     for (const plugin of plugins) {
       for (const handler of plugin.after.get(event) ?? []) {
         try {

@@ -6,7 +6,7 @@ import {
   type ChangePasswordRequest,
   type LoginRequest,
   type SwitchTenantRequest,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { type Request, type Response } from 'express';
 import { AuthRateLimitGuard } from '../common/rate-limit';
 import { Ctx, requireUser, type RequestContext } from '../common/request-context';

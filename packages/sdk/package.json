@@ -1,8 +1,15 @@
 {
-  "name": "@bytecontent/sdk",
+  "name": "@byterings-dev/sdk",
   "version": "0.1.0",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/byterings/byteringscms.git",
+    "directory": "packages/sdk"
+  },
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "TypeScript client for the platform REST API.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -17,7 +24,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@bytecontent/contracts": "workspace:*"
+    "@byterings-dev/contracts": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^3"

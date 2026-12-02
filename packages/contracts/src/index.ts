@@ -13,4 +13,5 @@ export * from './config';
 export * from './media';
 export * from './templates';
 export * from './plugins';
+export * from './release';
 export * from './openapi';

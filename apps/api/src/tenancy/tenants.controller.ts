@@ -5,7 +5,7 @@ import {
   updateTenantStatusRequestSchema,
   type CreateTenantRequest,
   type UpdateTenantRequest,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { type z } from 'zod';
 import { RequirePermissions, RequirePlatformAdmin } from '../auth/auth.decorators';
 import { Ctx, requireTenant, type RequestContext } from '../common/request-context';

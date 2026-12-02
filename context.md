@@ -21,6 +21,20 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
   `records.data` for metadata-managed values. Prisma for schema/migrations.
 - **Shared contracts:** `packages/contracts` — Zod schemas and types used
   by API, Admin Studio and SDK.
+- **Lifecycle tooling:** `packages/cli` is the operator/developer CLI. Its
+  schema commands are separate from installation and update commands. Native
+  runtime management and Docker image management have different adapters.
+- **Release compatibility:** versioned platform and plugin metadata reports
+  supported ranges separately from CI-tested combinations (ADR-029).
+  Docker updates must verify the release report, save database/media backups,
+  ask before migration-bearing rollout, and check readiness. Native updates
+  remain an operator-managed Git/runtime workflow. Plugin discovery uses a
+  bundled, schema-validated static catalog; a listing is not installable or
+  tested unless it has an immutable artifact digest and matching evidence.
+  Native local plugin installs are version/digest-pinned and checked by the API
+  before loading; Docker Compose mounts those files and pins persistently.
+  Remote marketplace installs still require a release artifact and publisher
+  workflow.
 
 ## Repository layout (target)
 
@@ -54,6 +68,7 @@ docs/decisions      ADRs
 | public-api | Anonymous read of public content (ADR-025) |
 | templates | Template install/upgrade (ADR-026) |
 | plugins | Trusted plugin hooks |
+| release metadata | Supported runtime/platform/plugin combinations and CI evidence |
 
 ## Request flow
 
@@ -83,5 +98,7 @@ docs/decisions      ADRs
 ## Constraints
 
 - PostgreSQL only (ADR-003). No tenant-triggered DDL (ADR-004).
-- No GraphQL, microservices, marketplace or billing in V1.
+- No GraphQL, microservices, marketplace service or billing in the first
+  platform release. Trusted plugin distribution and a static registry are
+  staged after installation/update safety (ADR-029).
 - Tenant isolation tests are release blockers.

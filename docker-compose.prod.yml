@@ -1,7 +1,8 @@
 # Self-hosted production deployment.
 #
 #   cp .env.production.example .env.production   # then edit every value
-#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#   docker compose --env-file .env.production -f docker-compose.prod.yml pull
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d
 #
 # Caddy terminates HTTPS (automatic certificates for $DOMAIN) and is the only
 # service exposed to the network. The API and database stay internal.
@@ -27,7 +28,7 @@ services:
       retries: 30
 
   api:
-    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.0}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -50,9 +51,11 @@ services:
       TENANT_MAX_MEDIA_BYTES: ${TENANT_MAX_MEDIA_BYTES:-0}
     volumes:
       - media:/data/storage
+      - ./plugins:/app/plugins:ro
+      - ./.bytecontent:/app/.bytecontent:ro
 
   admin:
-    build: { context: ., dockerfile: apps/admin/Dockerfile }
+    image: ghcr.io/byterings/bytecontent-admin:${BYTECONTENT_VERSION:-0.1.0}
     restart: unless-stopped
     depends_on: [api]
     environment:
@@ -74,7 +77,7 @@ services:
 
   # Daily housekeeping: docker compose --env-file .env.production -f docker-compose.prod.yml run --rm maintenance
   maintenance:
-    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.0}
     profiles: ['jobs']
     depends_on:
       postgres: { condition: service_healthy }

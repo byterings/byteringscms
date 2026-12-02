@@ -4,7 +4,7 @@
   "license": "MIT",
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=22"
+    "node": ">=24 <25"
   },
   "scripts": {
     "build": "turbo run build",
@@ -14,14 +14,14 @@
     "test": "turbo run test --concurrency=1",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:setup-local": "pnpm --filter @bytecontent/api db:setup-local",
-    "db:deploy": "pnpm --filter @bytecontent/api db:deploy",
-    "db:migrate": "pnpm --filter @bytecontent/api db:migrate",
-    "db:status": "pnpm --filter @bytecontent/api db:status",
-    "test:e2e": "turbo run build && pnpm --filter @bytecontent/admin test:e2e",
+    "db:setup-local": "pnpm --filter @byterings-dev/api db:setup-local",
+    "db:deploy": "pnpm --filter @byterings-dev/api db:deploy",
+    "db:migrate": "pnpm --filter @byterings-dev/api db:migrate",
+    "db:status": "pnpm --filter @byterings-dev/api db:status",
+    "test:e2e": "turbo run build && pnpm --filter @byterings-dev/admin test:e2e",
     "backup": "node scripts/backup.mjs",
     "restore": "node scripts/restore.mjs",
-    "maintenance": "pnpm --filter @bytecontent/api cli:maintenance"
+    "maintenance": "pnpm --filter @byterings-dev/api cli:maintenance"
   },
   "devDependencies": {
     "@eslint/js": "^9",

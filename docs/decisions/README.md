@@ -34,3 +34,4 @@ Use `0000-template.md` for new records.
 | [026](026-template-customization.md) | Template customization and upgrades | Accepted |
 | [027](027-billing-deferred.md) | Billing deferred | Accepted |
 | [028](028-licensing-mit.md) | Licensing: MIT | Accepted |
+| [029](029-installation-updates-and-plugin-releases.md) | Installation, updates, and plugin release compatibility | Accepted |

@@ -7,7 +7,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 ENV NEXT_OUTPUT=standalone \
     NEXT_TELEMETRY_DISABLED=1
-RUN pnpm turbo run build --filter=@bytecontent/admin...
+RUN pnpm turbo run build --filter=@byterings-dev/admin...
 
 FROM node:24-bookworm-slim AS runtime
 ENV NODE_ENV=production \

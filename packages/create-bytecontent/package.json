@@ -1,0 +1,41 @@
+{
+  "name": "create-bytecontent",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/byterings/byteringscms.git",
+    "directory": "packages/create-bytecontent"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Create a self-hosted ByteContent Docker Compose installation",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "create-bytecontent": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "release-support.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@byterings-dev/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "vitest": "^3"
+  }
+}

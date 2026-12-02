@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "platformVersion": "0.1.0",
+  "cliVersion": "0.1.0",
+  "sdkVersion": "0.1.0",
+  "contractsVersion": "0.1.0",
+  "support": {
+    "node": {
+      "supportedMajorVersions": [24]
+    },
+    "postgres": {
+      "supportedMajorVersions": [17],
+      "testedMajorVersions": [17]
+    },
+    "deployments": ["native", "docker-compose"],
+    "api": "v1"
+  },
+  "compatibilityEvidence": {
+    "results": []
+  },
+  "pluginCompatibilityEvidence": {
+    "results": []
+  }
+}

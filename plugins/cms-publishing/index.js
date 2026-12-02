@@ -6,10 +6,10 @@
  * Plugins receive record data only and return field changes; the platform
  * validates those changes against the entity metadata like any user input.
  *
- * @param {import('@bytecontent/contracts').PluginApi} api
+ * @param {import('@byterings-dev/contracts').PluginApi} api
  */
 function register(api) {
-  /** @type {import('@bytecontent/contracts').BeforeHookHandler} */
+  /** @type {import('@byterings-dev/contracts').BeforeHookHandler} */
   const publishing = ({ fields, data, previous }) => {
     const changes = {};
     const becamePublished =

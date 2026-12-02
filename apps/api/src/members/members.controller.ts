@@ -14,7 +14,7 @@ import {
   updateMemberRequestSchema,
   type AddMemberRequest,
   type UpdateMemberRequest,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { RequirePermissions, RequireUser } from '../auth/auth.decorators';
 import { Ctx, requireTenant, type RequestContext } from '../common/request-context';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';

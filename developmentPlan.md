@@ -78,8 +78,7 @@ a template/plugin using stable extension points.
 
 Do not implement all of these during the foundation phase: - CRM,
 ecommerce, HRMS, projects - GraphQL - Workflow automation builder -
-Visual page builder - Plugin marketplace - Multi-region SaaS -
-Kubernetes - Generic support for PostgreSQL, MySQL, MongoDB, SQLite, and
+Visual page builder - Multi-region SaaS - Kubernetes - Generic support for PostgreSQL, MySQL, MongoDB, SQLite, and
 arbitrary databases - Arbitrary custom SQL or DDL from tenant UI -
 Complex billing and metering - Distributed microservices
 
@@ -717,7 +716,7 @@ isolation.
 
 # 11. CLI and Configuration System
 
-## 11.1 CLI scope, later phase
+## 11.1 CLI scope
 
 Potential commands:
 
@@ -734,11 +733,36 @@ yourplatform schema:push
 yourplatform template:install cms
 yourplatform template:update cms
 yourplatform plugin:install example-plugin
+yourplatform plugin:update example-plugin
+yourplatform plugin:list
 yourplatform update:check
+yourplatform update:apply
+yourplatform doctor
+yourplatform setup
 yourplatform upgrade
 ```
 
 Command names are provisional.
+
+Installation and lifecycle commands are separate from schema commands.
+The CLI package, server release, Node.js runtime, and plugins have
+independent versions. The CLI checks Node.js and gives operator-specific
+upgrade guidance; it does not replace a system-managed Node.js runtime.
+Native updates use the documented source/package workflow. Docker updates
+use versioned, pinned images. Both check compatibility, show the target
+version and migration plan, preserve a recoverable backup, and check
+readiness afterward. Plugin installation and updates are explicit operator
+actions. Registry listing or installation is not evidence that executable
+plugin code is safe.
+
+## 11.4 Release compatibility
+
+Every platform release publishes validated machine-readable metadata for
+supported Node.js and PostgreSQL ranges, deployment modes, API compatibility,
+and the matching CLI version. CI runs the declared compatibility matrix and
+attaches machine-readable results to the release. Consumers display three
+distinct states: tested, compatible-but-untested, and incompatible. A
+semver range alone is never displayed as a tested claim.
 
 ## 11.2 Config layout
 
@@ -807,6 +831,23 @@ Define capabilities and permissions. A plugin should receive only the
 APIs it needs. Plugin lifecycle and failure handling must not compromise
 tenant isolation.
 
+## 12.5 Plugin registry and release lifecycle
+
+The registry publishes plugin identity, versions, platform/Node/API
+compatibility, declared capabilities, dependencies, source, immutable
+artifact URL, cryptographic digest, and release test evidence. Installing
+code requires explicit operator confirmation naming its publisher, version,
+capabilities, and integrity result. Plugins remain trusted in-process code,
+not a sandbox. Registry outages must not prevent installed plugins or the
+platform from starting. Start with static registry metadata and pinned
+artifacts; hosted accounts, reviews, payments, and automatic code execution
+are out of scope until their policies and operations are defined.
+
+Plugin updates show current and target versions, compatibility evidence,
+capability changes, migrations, and backup/recovery steps. A failed update
+must leave the previous plugin artifact available for rollback. Platform
+upgrades do not silently update plugins.
+
 ------------------------------------------------------------------------
 
 # 13. Infrastructure and Deployment
@@ -843,6 +884,32 @@ Never ship default production credentials.
 -   Cloudflare or equivalent edge/DNS protection
 -   Basic monitoring and backups
 -   No uptime or scale promises based on free-tier infrastructure
+
+## 13.4 Installation and platform updates
+
+Support native/source and Docker Compose operator journeys. Native setup
+validates prerequisites, checks PostgreSQL connectivity, generates secrets,
+writes a reviewed root environment file with restrictive permissions,
+applies migrations, and creates the first administrator. Docker setup
+generates pinned deployment configuration, starts versioned images, waits
+for readiness, and guides first-run setup. Production HTTPS requires a
+configured DNS name and reachable ports 80/443.
+
+Before updates, identify deployment type and installed/target versions,
+check the release support matrix, validate disk/database readiness, and
+create or verify a restorable backup. Apply declared migrations, keep the
+prior Docker image or native release available, then check health and report
+recovery instructions. Node.js updates remain under the native operator's
+runtime manager; the CLI reports the required range. Docker images pin their
+Node.js runtime.
+
+## 13.5 Plugin compatibility evidence
+
+For each platform release, CI tests maintained plugins against the declared
+Node.js, PostgreSQL, and platform matrix. Release notes or registry metadata
+link to these results. Third-party plugin authors can submit the same
+structured result format, labeled publisher-provided until independently
+tested. Compatibility tests do not imply security review.
 
 ### Stage 3: First paying tenants
 

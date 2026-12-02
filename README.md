@@ -794,8 +794,8 @@ confidently misleads the next developer.
 
 ## 17. Prerequisites
 
--   Node.js 22+ (24 LTS recommended) and pnpm 10 (`npm i -g pnpm@10`)
--   PostgreSQL 16+ (Docker Compose, a native install, or
+-   Node.js 24.x and pnpm 10 (`npm i -g pnpm@10`)
+-   PostgreSQL 17.x (Docker Compose, a native install, or
     `scripts/local-postgres.ps1` on Windows without admin rights)
 -   Git
 -   Docker Desktop (optional; for containerized Postgres and production
@@ -827,6 +827,46 @@ pnpm db:deploy
 pnpm dev
 ```
 
+### Guided source installation
+
+The source installer creates one protected root `.env`, checks a
+PostgreSQL application-role connection, and asks before applying migrations.
+The database and non-superuser application role must already exist.
+
+```bash
+pnpm install
+pnpm build
+node packages/cli/dist/index.js install --mode source
+node packages/cli/dist/index.js start
+```
+
+In a second terminal, run `node packages/cli/dist/index.js setup` to create the
+first tenant and administrator. The password and database URL are entered
+without echo. `start` runs the API and Admin Studio; the Admin Studio receives
+only its API URL, not database credentials or the setup token.
+
+### Guided Docker Compose installation
+
+From a repository checkout with Docker Engine and Compose v2 available:
+
+```bash
+pnpm install
+pnpm build
+node packages/cli/dist/index.js install --mode docker
+```
+
+The installer asks for a public DNS name, generates database passwords and a
+one-time setup token, writes `.env.production` with restrictive permissions,
+then asks before starting services and applying migrations. The DNS name must
+point to the server, and ports 80 and 443 must be reachable for HTTPS. The
+installer waits for readiness and creates the first administrator.
+
+After the installer package and images are published, the short path will be
+`npx create-bytecontent`. It requires Node.js 24, Docker Engine, Compose v2,
+and a public DNS name. The release workflow publishes versioned images and a
+compatibility report; publishing the npm package requires the repository's
+release credentials to be configured.
+
 ### Common commands
 
   Command                Purpose
@@ -839,6 +879,47 @@ pnpm dev
   `pnpm format`          Format with Prettier
   `pnpm db:deploy`       Apply database migrations
   `pnpm db:migrate`      Create a new migration from schema changes (dev)
+
+After building the workspace, inspect the release support policy and local
+installation with:
+
+```bash
+node packages/cli/dist/index.js version
+node packages/cli/dist/index.js doctor
+node packages/cli/dist/index.js update:guide
+node packages/cli/dist/index.js marketplace:search
+node packages/cli/dist/index.js marketplace:show cms-publishing
+node packages/cli/dist/index.js marketplace:install cms-publishing
+node packages/cli/dist/index.js marketplace:update cms-publishing
+node packages/cli/dist/index.js plugins:list
+node packages/cli/dist/index.js plugins:verify
+```
+
+The version command reports the CLI/platform versions and published release
+compatibility evidence. `doctor` checks the Node.js support range, detects a
+source or Compose installation, checks its environment file and API readiness,
+and verifies Docker daemon access for Compose deployments. `update:guide`
+shows supported Node.js and CLI update commands. On a Docker installation,
+`bytecontent update --version X.Y.Z` checks the release compatibility report,
+backs up the database and media volume, asks before applying migrations, pins
+the image version, and checks readiness. Native source updates remain an
+operator workflow documented in `docs/operations/releases.md`.
+
+`marketplace:search` and `marketplace:show` browse the latest release catalog,
+falling back to the bundled catalog when offline. Listings include capabilities
+and publisher information; compatibility is claimed only for a release with a
+matching report and SHA-256 artifact digest. A listing without a release is
+informational and cannot be installed. `marketplace:install <id> [version]`
+and `marketplace:update <id> [version]` download a listed artifact, verify its
+digest and matching compatibility report, require an explicit trust prompt,
+pin the files, and restart Docker deployments. In a native or Docker installation,
+`plugin:install <directory>` and `plugin:update <directory>` can install locally reviewed code
+after explicit confirmation. The CLI records version and digest pins in
+`.bytecontent/plugins.lock.json`; `plugins:verify` checks files against those
+pins, and the API checks the same pins before loading plugin code. Docker
+installations persist plugin files and pins and restart the API automatically;
+native installs require an API restart. Plugins execute with API process
+privileges, so install only reviewed, trusted code.
 
 The API exposes `GET /api/v1/health` (liveness) and
 `GET /api/v1/health/ready` (readiness, checks the database).
@@ -857,7 +938,7 @@ non-superuser roles.
 ### SDK and CLI
 
 ``` ts
-import { createClient } from '@bytecontent/sdk';
+import { createClient } from '@byterings-dev/sdk';
 
 const client = createClient({ baseUrl: 'http://localhost:4000', apiKey: process.env.API_KEY });
 const products = await client.records<Product>('product').list({

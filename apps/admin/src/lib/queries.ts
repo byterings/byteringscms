@@ -1,6 +1,6 @@
 'use client';
 
-import type { EntityDefinition, PageMeta, RecordItem, SetupStatus } from '@bytecontent/contracts';
+import type { EntityDefinition, PageMeta, RecordItem, SetupStatus } from '@byterings-dev/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api-client';
 

@@ -7,4 +7,4 @@ export type {
   FieldDefinition,
   PageMeta,
   RecordItem,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';

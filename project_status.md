@@ -8,13 +8,13 @@ template upgrades, plugins, backups and restores.
 
 Not done (requires infrastructure outside this repository):
 - First SaaS pilot (hosting accounts, domain, monitoring service).
-- Building and running the Docker images: Docker is not installed on the
-  development machine. Dockerfiles and `docker-compose.prod.yml` are written
+- Building and running the Docker images: the development environment's Docker
+  daemon is inaccessible. Dockerfiles and `docker-compose.prod.yml` are written
   and their build steps were verified natively (production `pnpm deploy`
   bundle booted against PostgreSQL; Next.js standalone tracing ran), but
   `docker compose up --build` has not been executed yet.
 
-Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
+Branch: `clisetup` (lifecycle work; local commits are not pushed).
 
 ---
 
@@ -27,6 +27,47 @@ Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
 | Unit tests: contracts 20, admin 5, SDK 5, CLI 5 | pass |
 | Playwright end-to-end (`pnpm test:e2e`) | 10 passed |
 | `pnpm audit --prod` | no known vulnerabilities |
+
+## Lifecycle CLI verification (2026-12-01)
+
+| Check | Result |
+| ----- | ------ |
+| CLI unit tests | 28 passed |
+| Isolated API plugin integrity/runtime tests | 4 passed |
+| Shared contract tests | 22 passed |
+| Standalone installer tests | 2 passed |
+| Full workspace build, lint, typecheck, format check | pass |
+| Release version and installer asset checks | pass |
+| Production and source-override Compose config validation | pass |
+| CLI browse/update guide commands | manually exercised |
+| Native database integration tests | not run; PostgreSQL is not reachable in this environment |
+| Docker image build/start | not run; Docker daemon access is denied in this environment |
+| Runtime version | Node.js 25.6.1; project supports Node.js 24 |
+| Release compatibility workflow | added; awaits a tagged GitHub release run |
+
+## npm scope update (2026-12-02)
+
+The workspace and release pipeline now use the npm organization scope
+`@byterings-dev`. The publishable contracts, SDK, and CLI packages, plus the
+unscoped `create-bytecontent` installer, identify this GitHub repository in
+their npm metadata. All workspace imports, Docker build filters, CI filters,
+lockfile entries, and publishing scripts use the new scope. Build, typecheck,
+lint, formatting, contracts/CLI/API isolated tests, release metadata checks,
+and Compose configuration checks pass. No npm package has been published yet;
+Actions still needs its publishing credentials and a tagged release run.
+The CI and release compatibility workflows generate Prisma Client before
+running the local database setup script; the GitHub Actions rerun is pending.
+
+## Dependency audit fix (2026-12-02)
+
+The transitive `effect` dependency is pinned to patched version 3.22.1 or newer
+through the workspace override. `pnpm audit --prod --audit-level high` passes
+with no known vulnerabilities.
+
+Plugin hooks now check for a matching entity and event before opening a tenant
+database transaction, avoiding unrelated installation lookups. The regression
+test is recorded in the API plugin runtime suite. The isolated API plugin suite
+passes (5 tests); the PostgreSQL-backed record suite remains for CI verification.
 
 ---
 
@@ -45,7 +86,7 @@ Branches: `main` (stable), `dev` (all work; not yet merged or pushed).
 | R-701 … R-705 | Media (local/S3 drivers, content sniffing), media library, public API, template engine, CMS template | `apps/api/src/{media,public-api,templates}`, `templates/cms` |
 | R-801 … R-802 | Template upgrade plans/apply/history, trusted plugins with capabilities, `cms-publishing` sample | `template-upgrade.service.ts`, `apps/api/src/plugins`, `plugins/` |
 | R-901 … R-904 | Dockerfiles + prod compose + Caddy, JSON logs with request ids, quotas/usage, maintenance job, backup/restore + drill, runbooks, security checklist | `apps/*/Dockerfile`, `docker-compose.prod.yml`, `scripts/`, `docs/operations/` |
-| R-1001 | Product named ByteContent (by ByteRings): `@bytecontent/*` packages, `bytecontent` CLI, MIT license (ADR-028), starter brand | `docs/brand/`, `LICENSE`, `docs/decisions/028-licensing-mit.md` |
+| R-1001 | Product named ByteContent (by ByteRings): `@byterings-dev/*` packages, `bytecontent` CLI, MIT license (ADR-028), starter brand | `docs/brand/`, `LICENSE`, `docs/decisions/028-licensing-mit.md` |
 
 Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 `record_engine`, `relationships`, `media_and_templates`,
@@ -64,7 +105,7 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 - The Admin Studio reaches the API through a runtime proxy route
   (`API_URL` read at runtime, not baked into the build).
 - Prisma blocks AI agents from `migrate reset`/`migrate dev`; migrations are
-  generated with `pnpm --filter @bytecontent/api db:new-migration <name>`
+  generated with `pnpm --filter @byterings-dev/api db:new-migration <name>`
   (`prisma migrate diff` + shadow database) and tests never wipe databases.
 - Backups/restores must use a role that bypasses RLS; restores keep owners.
 - `tar` is implemented in `scripts/lib/tar.mjs` (no host `tar` dependency).
@@ -84,14 +125,58 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
-None
+- R-1001: Support policy schema, CLI version reporting, and a release-tag
+  compatibility evidence workflow are implemented. The workflow needs a
+  tagged GitHub release run before it can provide live evidence.
+- R-1002/R-1003: Guided source and checkout-based Docker installers are
+  implemented. Standalone `create-bytecontent` code and versioned image
+  publishing are implemented; public npm/registry setup and Docker-host run
+  remain external release steps.
+- R-1004: Initial `version` and `doctor` commands are implemented. Migration
+  state and full update diagnostics remain to be added.
+- R-1005: Docker `update --version` now requires a passing release report,
+  captures database and media backups with SHA-256 metadata, asks before the
+  migration-bearing rollout, and checks readiness. If rollout fails it restores
+  the prior image pin and attempts to restart the prior containers; database
+  migrations still need backup restore if they are incompatible with that image.
+  Native checkout updates remain documented operator steps.
+- R-1006: `update:guide` shows Node.js and npm CLI update commands. npm
+  publication still requires the release workflow and external npm credentials.
+- R-1101/R-1201/R-1202: Plugin artifact and compatibility schemas, release
+  evidence, and a static catalog are implemented. The CLI refreshes the latest
+  GitHub release catalog when online; marketplace commands search/show the
+  publisher, capabilities, tested versions and artifact digest. Marketplace
+  install/update verify the pinned digest and the exact compatibility report.
+- R-1102: Native and Docker installations can install/update a reviewed local
+  plugin directory after an explicit trust prompt. The CLI rejects symlink
+  entries, stages file replacement, records version/digest pins, and verifies
+  later edits. The API verifies locked plugin content/version before loading;
+  Compose bind mounts persist plugin files and pins. Release CI packages the
+  first-party plugin and produces per-matrix compatibility evidence. The API
+  test also loads the sample plugin from a digest-pinned directory and exercises
+  its publishing hook. Marketplace installation detects the connected PostgreSQL
+  major before selecting a tested plugin release.
 
 ## Pending
-- Installer and CLI: `npx create-bytecontent` for npm/pnpm/yarn/bun, database prompts with a connection check, one root `.env`, `bytecontent dev/start/setup/migrate/doctor` (awaiting approval).
+- R-1001–R-1004: Release CI evidence, installers, doctor, and package
+  publishing remain dependent on a tagged CI release, Docker host, npm token,
+  and public GHCR image visibility.
+- R-1102–R-1103: First tagged plugin artifact/report release and CI execution
+  remain unverified until a release runs.
+- R-1202–R-1203: A browser-based marketplace, publisher identity/review,
+  independent signing, moderation and revocation operations remain pending.
 - Final logo and brand colours to replace the starter brand in `docs/brand/` and the Admin Studio tokens.
 - First SaaS pilot (Phase 9 stage 2/3 infrastructure).
-- Run `docker compose -f docker-compose.prod.yml up --build` on a Docker host.
+- Run a production Compose build/start on a Docker host (the local CLI exists,
+  but the daemon is inaccessible in this environment).
 - Merge `dev` into `main` and push when approved.
+
+The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
+backed by release CI evidence; registry listings and semver ranges alone do
+not establish that a combination was tested. Installation, Docker updates and
+the CLI marketplace lifecycle are implemented but need a tagged release and
+Docker-host execution for operational confirmation. The browser marketplace
+and publisher review/signing operations remain pending.
 
 ## Blockers
 None.
@@ -100,4 +185,7 @@ None.
 - Native PostgreSQL 17 via `scripts/local-postgres.ps1` (no Docker).
 - PostgreSQL 17 client tools (pg_dump/pg_restore/psql) in
   `%LOCALAPPDATA%\byterings\pgclient`; set `PG_BIN` to run the restore drill.
-- Node.js 26 locally; CI uses Node 24 LTS (`.nvmrc`).
+- Workspace checks use Node.js 25.6.1 in this environment; CI and the declared
+  supported major are Node.js 24 (`.nvmrc`).
+- PostgreSQL at localhost:5432 and the Docker daemon are not reachable from
+  this execution environment; config-only and package tests are available.

@@ -7,7 +7,7 @@ import {
   type ConfigEntity,
   type TemplateInfo,
   type TemplateManifest,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
 import { type TenantContext } from '../common/request-context';

@@ -10,6 +10,8 @@ Each item: **ID**, **Title**, **Description**, **Priority**, **Status**
 (`pending`, `in-progress`, `done`, `blocked`).
 
 IDs: `R-000` documentation; `R-0xx` Phase 0; `R-1xx` Phase 1; … `R-9xx` Phase 9.
+Lifecycle work uses `R-10xx` onward; plugin distribution and release
+compatibility use `R-11xx` and `R-12xx`.
 
 ---
 
@@ -116,3 +118,30 @@ IDs: `R-000` documentation; `R-0xx` Phase 0; `R-1xx` Phase 1; … `R-9xx` Phase 
 | R-902 | Observability and quotas | Structured logs, error handling, basic tenant quotas | High | done |
 | R-903 | Backup and restore | Scripts and a demonstrated restore | High | done |
 | R-904 | Runbooks and security review | Install/upgrade/backup runbooks, security checklist, dependency audit | High | done |
+
+## Phase 10 — Installation and lifecycle CLI
+
+| ID | Title | Description | Priority | Status |
+| -- | ----- | ----------- | -------- | ------ |
+| R-1001 | Support policy and release metadata | Define Node.js/PostgreSQL/API/CLI support ranges and versioned release manifest | High | in-progress |
+| R-1002 | Native installer | Prompted prerequisite/database checks, secure root env, migrations, first admin | High | in-progress |
+| R-1003 | Docker installer | Generate pinned deployment config, start versioned services, readiness and first-run guide | High | in-progress |
+| R-1004 | Doctor and status commands | Diagnose prerequisites, deployment type, versions, database, migrations, health | High | in-progress |
+| R-1005 | Safe update workflow | Compatibility check, backup, native/Docker update, migrations, health and rollback guidance | High | in-progress |
+| R-1006 | CLI distribution and update guidance | Publishable CLI package, version check, package-manager-specific update instructions | Medium | in-progress |
+
+## Phase 11 — Plugin package and update lifecycle
+
+| ID | Title | Description | Priority | Status |
+| -- | ----- | ----------- | -------- | ------ |
+| R-1101 | Plugin release manifest | Compatibility, dependencies, capabilities, immutable artifact and digest schema | High | done |
+| R-1102 | Trusted plugin install/update | Explicit review, integrity verification, version pinning, rollback and restart guidance | High | in-progress |
+| R-1103 | Plugin compatibility suite | Run maintained plugin tests across supported platform/runtime matrix; publish evidence | High | in-progress |
+
+## Phase 12 — Plugin directory / marketplace
+
+| ID | Title | Description | Priority | Status |
+| -- | ----- | ----------- | -------- | ------ |
+| R-1201 | Static registry format and client | Discover releases and compatibility evidence without runtime registry dependency | Medium | done |
+| R-1202 | Marketplace experience | Browse/search plugins, inspect publisher/capabilities/test evidence, link to install | Medium | in-progress |
+| R-1203 | Publisher and review operations | Define identity, submission, moderation, signing-key, takedown and disclosure policies | High | pending |

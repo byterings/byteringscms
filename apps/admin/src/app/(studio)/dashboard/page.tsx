@@ -1,6 +1,6 @@
 'use client';
 
-import type { EntityDefinition, PageMeta } from '@bytecontent/contracts';
+import type { EntityDefinition, PageMeta } from '@byterings-dev/contracts';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Alert, Card, EmptyState, Loading, PageHeader } from '@/components/ui';

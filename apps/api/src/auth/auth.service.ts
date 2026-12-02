@@ -4,7 +4,7 @@ import {
   type LoginRequest,
   ROLE_PERMISSIONS,
   type Session,
-} from '@bytecontent/contracts';
+} from '@byterings-dev/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
 import { type RequestContext, requireUser } from '../common/request-context';
