@@ -64,6 +64,11 @@ The transitive `effect` dependency is pinned to patched version 3.22.1 or newer
 through the workspace override. `pnpm audit --prod --audit-level high` passes
 with no known vulnerabilities.
 
+Plugin hooks now check for a matching entity and event before opening a tenant
+database transaction, avoiding unrelated installation lookups. The regression
+test is recorded in the API plugin runtime suite. The isolated API plugin suite
+passes (5 tests); the PostgreSQL-backed record suite remains for CI verification.
+
 ---
 
 ## Completed

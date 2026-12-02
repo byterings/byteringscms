@@ -172,18 +172,35 @@ export class PluginsService implements OnModuleInit {
     return (await this.list(ctx)).find((p) => p.id === id)!;
   }
 
-  private async active(tx: Tx, tenantId: string, entityKey: string): Promise<LoadedPlugin[]> {
-    if (this.plugins.size === 0) return [];
+  private matching(entityKey: string, event: BeforeHook | AfterHook): LoadedPlugin[] {
+    return [...this.plugins.values()].filter((plugin) => {
+      if (plugin.manifest.entities && !plugin.manifest.entities.includes(entityKey)) return false;
+      const handlers = (BEFORE_HOOKS as readonly string[]).includes(event)
+        ? plugin.before.get(event as BeforeHook)
+        : plugin.after.get(event as AfterHook);
+      return !!handlers?.length;
+    });
+  }
+
+  private async active(
+    tx: Tx,
+    tenantId: string,
+    candidates: readonly LoadedPlugin[],
+  ): Promise<LoadedPlugin[]> {
+    if (candidates.length === 0) return [];
     const enabled = await tx.pluginInstallation.findMany({
-      where: { tenantId, enabled: true },
+      where: {
+        tenantId,
+        enabled: true,
+        pluginId: { in: candidates.map((plugin) => plugin.manifest.id) },
+      },
       select: { pluginId: true },
     });
     return enabled
-      .map((e) => this.plugins.get(e.pluginId))
-      .filter(
-        (p): p is LoadedPlugin =>
-          !!p && (!p.manifest.entities || p.manifest.entities.includes(entityKey)),
+      .map((installation) =>
+        candidates.find((plugin) => plugin.manifest.id === installation.pluginId),
       )
+      .filter((plugin): plugin is LoadedPlugin => !!plugin)
       .sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
   }
 
@@ -201,7 +218,8 @@ export class PluginsService implements OnModuleInit {
     previous: Record<string, unknown> | null,
   ): Promise<Record<string, unknown>> {
     const changes: Record<string, unknown> = {};
-    for (const plugin of await this.active(tx, tenantId, entityKey)) {
+    const candidates = this.matching(entityKey, event);
+    for (const plugin of await this.active(tx, tenantId, candidates)) {
       for (const handler of plugin.before.get(event) ?? []) {
         try {
           const result = await withTimeout(
@@ -238,8 +256,17 @@ export class PluginsService implements OnModuleInit {
 
   /** Runs after-hooks once the change is committed; failures are logged only. */
   async runAfter(tenantId: string, event: AfterHook, payload: AfterHookPayload): Promise<void> {
-    if (this.plugins.size === 0) return;
-    const plugins = await this.db.run(tenantId, (tx) => this.active(tx, tenantId, payload.entity));
+    const candidates = this.matching(payload.entity, event);
+    if (candidates.length === 0) return;
+    let plugins: LoadedPlugin[];
+    try {
+      plugins = await this.db.run(tenantId, (tx) => this.active(tx, tenantId, candidates));
+    } catch (error) {
+      this.logger.warn(
+        `Could not load enabled plugins for ${event} on ${payload.entity}: ${(error as Error).message}`,
+      );
+      return;
+    }
     for (const plugin of plugins) {
       for (const handler of plugin.after.get(event) ?? []) {
         try {
