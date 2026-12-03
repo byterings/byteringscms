@@ -5,10 +5,23 @@ Two supported paths: **Docker Compose** (recommended for servers) and a
 
 ## 1. Docker Compose
 
-Requirements: Docker Engine 24+ with Compose v2, a DNS name pointing to the
-server, ports 80/443 open.
+Requirements: Node.js 24 or later and Docker Engine with Compose v2. Server mode
+also needs a public DNS name pointing to the server and ports 80/443 open.
 
-After checking out the repository, the guided path is:
+The published installer defaults to local mode. It creates the CMS at
+`http://localhost:3000` without requiring a public domain:
+
+```bash
+npx create-bytecontent@latest my-cms
+```
+
+For a server deployment, choose server mode:
+
+```bash
+npx create-bytecontent@latest my-cms --mode server
+```
+
+To install from a repository checkout instead, the guided production path is:
 
 ```bash
 pnpm install
@@ -20,6 +33,12 @@ It generates `.env.production` with random secrets and restrictive file
 permissions, validates the Compose configuration, asks before starting
 services (which applies migrations), waits for HTTPS readiness, and guides
 first-administrator creation. Keep `.env.production` out of source control.
+
+After signing in, open **Templates & plugins**, install **Headless CMS**, and
+choose whether to include sample content. The template creates Article, Page,
+Category, Tag, and Author entities. The generated project README documents how
+to move a local installation to a server while keeping the database and media
+volumes.
 
 ```bash
 git clone <repository> bytecontent && cd bytecontent

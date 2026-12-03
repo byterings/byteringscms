@@ -78,15 +78,13 @@ tests (6), isolated API plugin tests (6), API typecheck, changed-file lint, and
 workspace formatting passed. Docker readiness and the CI browser download await
 the next release compatibility run.
 
-## v0.1.2 Node.js support update (2026-12-03)
+## v0.1.2 Node.js support release (2026-12-03)
 
 The published v0.1.1 installer rejected Node 25 before checking Docker. The
 next release packages now declare Node.js `>=24`, and the installer and CLI
-support checks accept every major from 24 onward. The release workflow will
-record native compatibility results for Node 24 and 25, and Docker Compose
-readiness with the Node 24 platform image. Publishable packages, platform
-manifests, Docker defaults, and installer templates are staged at `0.1.2`; no
-v0.1.2 tag or npm release has been created yet.
+support checks accept every major from 24 onward. The user reports v0.1.2 has
+been published. The next installer update addresses the separate issue that
+the published installer requires a public DNS name even for a local demo.
 
 Validation on Node 24 and Node 25 passed for contracts (23), SDK (5), CLI (30),
 and installer (3) tests. Node 25 isolated API plugin tests (6), workspace
@@ -104,8 +102,26 @@ whose GitHub Release was created ahead of the workflow, replacing generated
 assets when needed. The full CI database suites, Playwright E2E, Docker build
 and readiness jobs could not be executed locally because PostgreSQL and Docker
 are unavailable. The npm audit request could not reach registry.npmjs.org due
-to DNS/network failure; the GitHub workflow must rerun these environment-bound
-checks before publishing.
+to DNS/network failure. Environment-bound checks still need their GitHub Actions
+runs.
+
+## Local-first installer (v0.1.3 preparation)
+
+The published installer currently follows the production Caddy deployment and
+rejects localhost. The next installer defaults to a loopback-only Docker setup
+at `http://localhost:3000`, creates the first administrator, and offers
+`--mode server` for a public-domain deployment. Both modes share named data
+volumes, and the generated README documents moving local data to server mode.
+The installer converts the older 0.1.2 generated server scaffold to localhost
+mode on request while retaining its credentials, image pin, and named volumes.
+Package tests, Compose validation, local/server mocked startup, and the legacy
+scaffold conversion passed locally. Contracts (23), SDK (5), CLI (30), Admin
+(5), installer (4), and isolated API plugin (6) tests passed on both Node.js 24
+and 25. Workspace build, typecheck, lint, format, release-version checks,
+installer asset checks, package contents, and both Compose configurations
+passed. Docker daemon access is unavailable here; the release workflow now
+builds and checks readiness for both local and server Compose modes. The 0.1.3
+release is not published yet.
 
 ---
 

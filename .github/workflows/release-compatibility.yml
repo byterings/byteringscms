@@ -96,6 +96,15 @@ jobs:
           done
           docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml logs api | grep -F 'Loaded plugin cms-publishing@'
           docker compose --env-file .env.release-test -f docker-compose.prod.yml -f docker-compose.build.yml down -v
+          printf 'BYTECONTENT_VERSION=%s\nCOMPOSE_PROJECT_NAME=local-release-test\nADMIN_PORT=3000\nPOSTGRES_PASSWORD=%s\nAPP_DB_PASSWORD=%s\nSETUP_TOKEN=%s\nCOOKIE_SECURE=false\n' "${GITHUB_REF_NAME#v}" "$POSTGRES_PASSWORD" "$APP_DB_PASSWORD" "$SETUP_TOKEN" > .env.local-release-test
+          docker compose --env-file .env.local-release-test -f docker-compose.local.yml -f docker-compose.build.yml up -d --build postgres api admin
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/api/v1/health/ready >/dev/null; then break; fi
+            if [ "$attempt" -eq 60 ]; then docker compose --env-file .env.local-release-test -f docker-compose.local.yml -f docker-compose.build.yml logs; exit 1; fi
+            sleep 5
+          done
+          docker compose --env-file .env.local-release-test -f docker-compose.local.yml -f docker-compose.build.yml logs api | grep -F 'Loaded plugin cms-publishing@'
+          docker compose --env-file .env.local-release-test -f docker-compose.local.yml -f docker-compose.build.yml down -v
       - name: Create compatibility evidence
         env:
           COMPAT_NODE_MAJOR: ${{ matrix.node }}

@@ -10,14 +10,24 @@ describe('create-bytecontent configuration', () => {
     expect(isValidDomain('-bad.example.com')).toBe(false);
   });
 
-  it('generates a private config with independent random secrets', () => {
-    const config = makeEnvironment('cms.example.com', '0.1.0');
-    expect(config).toContain('DOMAIN="cms.example.com"');
+  it('generates local configuration without requiring a domain', () => {
+    const config = makeEnvironment('0.1.0', 'local', 'my-cms');
+    expect(config).not.toContain('DOMAIN=');
+    expect(config).toContain('COMPOSE_PROJECT_NAME="my-cms"');
+    expect(config).toContain('ADMIN_PORT="3000"');
+    expect(config).toContain('COOKIE_SECURE="false"');
     expect(config).toContain('BYTECONTENT_VERSION="0.1.0"');
     const secrets = [...config.matchAll(/(?:PASSWORD|TOKEN)="([^"]+)"/g)].map((m) => m[1]);
     expect(secrets).toHaveLength(3);
     expect(new Set(secrets).size).toBe(3);
     expect(secrets.every((secret) => secret && secret.length >= 40)).toBe(true);
+  });
+
+  it('generates HTTPS configuration for a server domain', () => {
+    const config = makeEnvironment('0.1.0', 'server', 'my-cms', 'cms.example.com');
+    expect(config).toContain('DOMAIN="cms.example.com"');
+    expect(config).toContain('COMPOSE_PROJECT_NAME="my-cms"');
+    expect(config).toContain('COOKIE_SECURE="true"');
   });
 
   it('supports Node.js 24 and every later major', () => {

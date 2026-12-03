@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 
 const files = [
   ['docker-compose.prod.yml', 'packages/create-bytecontent/templates/docker-compose.prod.yml'],
+  ['docker-compose.local.yml', 'packages/create-bytecontent/templates/docker-compose.local.yml'],
   ['.env.production.example', 'packages/create-bytecontent/templates/.env.production.example'],
+  ['.env.local.example', 'packages/create-bytecontent/templates/.env.local.example'],
   [
     'infrastructure/docker/Caddyfile',
     'packages/create-bytecontent/templates/infrastructure/docker/Caddyfile',

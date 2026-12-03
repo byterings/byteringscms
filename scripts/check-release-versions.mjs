@@ -20,4 +20,15 @@ for (const [path, expected] of packages) {
     throw new Error(`${path} must declare public npm access.`);
   }
 }
+for (const path of [
+  'docker-compose.local.yml',
+  'docker-compose.prod.yml',
+  '.env.local.example',
+  '.env.production.example',
+]) {
+  const contents = await readFile(path, 'utf8');
+  if (!contents.includes(support.platformVersion)) {
+    throw new Error(`${path} does not reference platform version ${support.platformVersion}.`);
+  }
+}
 console.log(`All published package versions match ByteContent ${support.platformVersion}.`);

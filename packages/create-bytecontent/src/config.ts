@@ -15,15 +15,22 @@ export function isValidDomain(value: string): boolean {
     .every((label) => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(label));
 }
 
-export function makeEnvironment(domain: string, version: string): string {
+export function makeEnvironment(
+  version: string,
+  mode: 'local' | 'server',
+  projectName: string,
+  domain?: string,
+): string {
   const values = {
-    DOMAIN: domain,
     BYTECONTENT_VERSION: version,
+    COMPOSE_PROJECT_NAME: projectName,
+    ...(mode === 'server' && domain ? { DOMAIN: domain } : {}),
+    ADMIN_PORT: '3000',
     POSTGRES_PASSWORD: makeSecret(),
     APP_DB_PASSWORD: makeSecret(),
     SETUP_TOKEN: makeSecret(),
     TENANCY_MODE: 'single',
-    COOKIE_SECURE: 'true',
+    COOKIE_SECURE: mode === 'server' ? 'true' : 'false',
     LOG_LEVEL: 'info',
     STORAGE_DRIVER: 'local',
   };

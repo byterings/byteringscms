@@ -62,6 +62,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Validate installer Compose configurations
+        run: |
+          docker compose --env-file .env.local.example -f docker-compose.local.yml config -q
+          docker compose --env-file .env.production.example -f docker-compose.prod.yml config -q
+
       - name: Generate Prisma client
         run: pnpm --filter @byterings-dev/api db:generate
 

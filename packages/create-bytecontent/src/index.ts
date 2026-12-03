@@ -3,10 +3,31 @@
 import { readFileSync } from 'node:fs';
 import { access, chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { parseEnv } from 'node:util';
 import { setupRequestSchema } from '@byterings-dev/contracts';
 import { isValidDomain, makeEnvironment, supportsNodeMajor } from './config';
+
+type InstallMode = 'local' | 'server';
+type DeploymentMode = 'docker-local' | 'docker-server' | 'docker-compose';
+
+function composeFiles(deployment: DeploymentMode): { envFile: string; composeFile: string } {
+  return deployment === 'docker-local'
+    ? { envFile: '.env', composeFile: 'docker-compose.local.yml' }
+    : { envFile: '.env.production', composeFile: 'docker-compose.prod.yml' };
+}
+
+function deploymentMode(value: unknown): DeploymentMode {
+  return value === 'docker-local' || value === 'local' ? 'docker-local' : 'docker-server';
+}
+
+function localBaseUrl(portValue: string | undefined): string {
+  const port = Number(portValue ?? '3000');
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error('ADMIN_PORT in .env must be a valid TCP port (1-65535).');
+  return `http://localhost:${port}`;
+}
 
 const packageInfo = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
   version: string;
@@ -77,22 +98,42 @@ async function commandWorks(command: string, args: string[]): Promise<boolean> {
   });
 }
 
-async function runDocker(directory: string, args: string[]): Promise<void> {
+async function runDocker(
+  directory: string,
+  args: string[],
+  deployment: DeploymentMode,
+): Promise<void> {
+  const { envFile, composeFile } = composeFiles(deployment);
   const env = { ...process.env };
   for (const key of [
     'DATABASE_URL',
+    'DOMAIN',
+    'BYTECONTENT_VERSION',
+    'COMPOSE_PROJECT_NAME',
+    'ADMIN_PORT',
     'POSTGRES_PASSWORD',
     'APP_DB_PASSWORD',
     'SETUP_TOKEN',
+    'TENANCY_MODE',
+    'COOKIE_SECURE',
+    'LOG_LEVEL',
+    'STORAGE_DRIVER',
+    'S3_BUCKET',
+    'S3_REGION',
+    'S3_ENDPOINT',
+    'S3_ACCESS_KEY_ID',
     'S3_SECRET_ACCESS_KEY',
+    'TENANT_MAX_RECORDS',
+    'TENANT_MAX_MEDIA_BYTES',
   ])
     delete env[key];
   await new Promise<void>((resolveRun, reject) => {
-    const child = spawn(
-      'docker',
-      ['compose', '--env-file', '.env.production', '-f', 'docker-compose.prod.yml', ...args],
-      { cwd: directory, env, stdio: 'inherit', shell: process.platform === 'win32' },
-    );
+    const child = spawn('docker', ['compose', '--env-file', envFile, '-f', composeFile, ...args], {
+      cwd: directory,
+      env,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
     child.once('error', () => reject(new Error('Docker CLI could not be started.')));
     child.once('exit', (code) =>
       code === 0
@@ -112,6 +153,42 @@ async function copyTree(source: string, target: string): Promise<void> {
   }
 }
 
+async function convertLegacyScaffoldToLocal(directory: string): Promise<void> {
+  const templateRoot = join(__dirname, '..', 'templates');
+  const oldEnvironment = parseEnv(await readFile(join(directory, '.env.production'), 'utf8'));
+  const localEnvironment = Object.fromEntries(
+    Object.entries(oldEnvironment).filter(([, value]) => value !== undefined),
+  ) as Record<string, string>;
+  const version = oldEnvironment.BYTECONTENT_VERSION ?? releaseInfo.platformVersion;
+  delete localEnvironment.DOMAIN;
+  localEnvironment.BYTECONTENT_VERSION = version;
+  localEnvironment.COMPOSE_PROJECT_NAME = oldEnvironment.COMPOSE_PROJECT_NAME ?? 'bytecontent';
+  localEnvironment.ADMIN_PORT = oldEnvironment.ADMIN_PORT ?? '3000';
+  localEnvironment.COOKIE_SECURE = 'false';
+
+  for (const file of [
+    '.env.local.example',
+    'docker-compose.local.yml',
+    'docker-compose.prod.yml',
+  ]) {
+    await writeFile(join(directory, file), await readFile(join(templateRoot, file)));
+  }
+  const readme = await readFile(join(templateRoot, 'README.md'), 'utf8');
+  await writeFile(join(directory, 'README.md'), readme.replaceAll('{{VERSION}}', version));
+  await writeFile(
+    join(directory, '.env'),
+    `${Object.entries(localEnvironment)
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join('\n')}\n`,
+    { encoding: 'utf8', mode: 0o600, flag: 'wx' },
+  );
+  await chmod(join(directory, '.env'), 0o600);
+  await writeFile(
+    join(directory, '.bytecontent-install.json'),
+    `${JSON.stringify({ deployment: 'docker-local', version }, null, 2)}\n`,
+  );
+}
+
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -121,7 +198,7 @@ function slugify(value: string): string {
     .slice(0, 63);
 }
 
-async function setupOwner(baseUrl: string): Promise<void> {
+async function setupOwner(baseUrl: string, setupToken: string | undefined): Promise<void> {
   const status = await fetch(new URL('/api/v1/setup/status', baseUrl), {
     signal: AbortSignal.timeout(5000),
   });
@@ -142,11 +219,10 @@ async function setupOwner(baseUrl: string): Promise<void> {
       input.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('\n'),
     );
   }
-  const token = process.env.SETUP_TOKEN;
-  if (!token) throw new Error('SETUP_TOKEN is missing from .env.production.');
+  if (!setupToken) throw new Error('SETUP_TOKEN is missing from the installation env file.');
   const response = await fetch(new URL('/api/v1/setup', baseUrl), {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-setup-token': token },
+    headers: { 'content-type': 'application/json', 'x-setup-token': setupToken },
     body: JSON.stringify(input.data),
     signal: AbortSignal.timeout(15000),
   });
@@ -156,7 +232,7 @@ async function setupOwner(baseUrl: string): Promise<void> {
   }
 }
 
-async function waitReady(baseUrl: string): Promise<void> {
+async function waitReady(baseUrl: string, mode: InstallMode): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
       const response = await fetch(new URL('/api/v1/health/ready', baseUrl), {
@@ -169,14 +245,22 @@ async function waitReady(baseUrl: string): Promise<void> {
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 2000));
   }
   throw new Error(
-    `${baseUrl} did not become ready. Check DNS and ports 80/443, then rerun setup after the endpoint is reachable.`,
+    mode === 'local'
+      ? `${baseUrl} did not become ready. Check Docker Compose logs, then rerun the installer to resume.`
+      : `${baseUrl} did not become ready. Check DNS and ports 80/443, then rerun the installer to resume.`,
   );
 }
 
-function parseArgs(args: string[]): { directory: string; help: boolean; version: boolean } {
+function parseArgs(args: string[]): {
+  directory: string;
+  help: boolean;
+  version: boolean;
+  mode: InstallMode;
+} {
   let directory = '';
   let help = false;
   let version = false;
+  let mode: InstallMode = 'local';
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === undefined) continue;
@@ -186,18 +270,23 @@ function parseArgs(args: string[]): { directory: string; help: boolean; version:
       const value = args[++i];
       if (!value || value.startsWith('-')) throw new Error(`${arg} requires a directory path.`);
       directory = value;
+    } else if (arg === '--mode') {
+      const value = args[++i];
+      if (value !== 'local' && value !== 'server')
+        throw new Error('--mode must be either "local" or "server".');
+      mode = value;
     } else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
     else if (!directory) directory = arg;
     else throw new Error('Only one destination directory can be provided.');
   }
-  return { directory, help, version };
+  return { directory, help, version, mode };
 }
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
     console.log(
-      'Usage: npx create-bytecontent [directory]\n\nCreates a versioned Docker Compose installation.',
+      'Usage: npx create-bytecontent [directory] [--mode local|server]\n\nCreates a local CMS at http://localhost:3000 by default. Use --mode server for a public-domain deployment.',
     );
     return;
   }
@@ -215,6 +304,7 @@ async function main(): Promise<void> {
 
   const name = options.directory || (await ask('Installation directory', 'bytecontent'));
   const directory = resolve(process.cwd(), name);
+  const projectName = slugify(basename(directory)) || 'bytecontent';
   const existing = await access(directory).then(
     () => true,
     () => false,
@@ -222,30 +312,58 @@ async function main(): Promise<void> {
   if (existing) {
     const contents = await readdir(directory);
     if (contents.length > 0) {
-      const marker = await access(join(directory, '.bytecontent-install.json')).then(
-        () => true,
-        () => false,
-      );
-      const envFile = await access(join(directory, '.env.production')).then(
-        () => true,
-        () => false,
-      );
-      if (!marker || !envFile) throw new Error(`${directory} is not empty; no files were changed.`);
-      process.loadEnvFile(join(directory, '.env.production'));
-      const domain = process.env.DOMAIN;
-      if (!domain || !isValidDomain(domain))
-        throw new Error('Existing .env.production has an invalid DOMAIN.');
-      const baseUrl = `https://${domain}`;
-      if (!(await confirm(`Resume this ByteContent installation at ${directory}?`))) return;
-      await runDocker(directory, ['pull']);
-      await runDocker(directory, ['up', '-d']);
-      await waitReady(baseUrl);
-      await setupOwner(baseUrl);
+      const markerPath = join(directory, '.bytecontent-install.json');
+      const marker = await readFile(markerPath, 'utf8')
+        .then((raw) => JSON.parse(raw) as { deployment?: DeploymentMode })
+        .catch(() => null);
+      if (!marker) throw new Error(`${directory} is not an installation; no files were changed.`);
+      let deployment = deploymentMode(marker.deployment);
+      let migrated = false;
+      if (marker.deployment === 'docker-compose' && options.mode === 'local') {
+        const oldEnv = parseEnv(await readFile(join(directory, '.env.production'), 'utf8'));
+        const oldDomain = oldEnv.DOMAIN ?? 'the saved domain';
+        const answer = await confirm(
+          `This folder uses the older server install (${oldDomain}). Stop the server containers and switch this install to localhost mode? Credentials, image version, database, and media volumes will be kept.`,
+        );
+        if (!answer) {
+          console.log('No changes were made. Use --mode server to resume the saved server setup.');
+          return;
+        }
+        const hasLocalEnv = await access(join(directory, '.env')).then(
+          () => true,
+          () => false,
+        );
+        if (hasLocalEnv)
+          throw new Error('A local .env already exists; review this folder before converting it.');
+        await runDocker(directory, ['down'], 'docker-compose');
+        await convertLegacyScaffoldToLocal(directory);
+        deployment = 'docker-local';
+        migrated = true;
+      }
+      const { envFile } = composeFiles(deployment);
+      const environment = await readFile(join(directory, envFile), 'utf8')
+        .then(parseEnv)
+        .catch(() => null);
+      if (!environment) throw new Error(`${envFile} is missing or invalid; no files were changed.`);
+      const domain = environment.DOMAIN;
+      if (deployment !== 'docker-local' && (!domain || !isValidDomain(domain)))
+        throw new Error('Existing server installation has an invalid DOMAIN.');
+      const baseUrl =
+        deployment === 'docker-local' ? localBaseUrl(environment.ADMIN_PORT) : `https://${domain}`;
+      if (!migrated && !(await confirm(`Resume this ByteContent installation at ${directory}?`)))
+        return;
+      await runDocker(directory, ['pull'], deployment);
+      await runDocker(directory, ['up', '-d'], deployment);
+      await waitReady(baseUrl, deployment === 'docker-local' ? 'local' : 'server');
+      await setupOwner(baseUrl, environment.SETUP_TOKEN);
       return;
     }
   }
-  const domain = (await ask('Public domain with DNS pointing to this server')).toLowerCase();
-  if (!isValidDomain(domain))
+  const domain =
+    options.mode === 'server'
+      ? (await ask('Public domain with DNS pointing to this server')).toLowerCase()
+      : undefined;
+  if (options.mode === 'server' && (!domain || !isValidDomain(domain)))
     throw new Error('Enter a valid domain name without a scheme or path.');
 
   await mkdir(directory, { recursive: true });
@@ -258,42 +376,41 @@ async function main(): Promise<void> {
     'utf8',
   );
   await writeFile(
-    join(directory, '.env.production'),
-    makeEnvironment(domain, releaseInfo.platformVersion),
+    join(directory, options.mode === 'local' ? '.env' : '.env.production'),
+    makeEnvironment(releaseInfo.platformVersion, options.mode, projectName, domain),
     {
       encoding: 'utf8',
       flag: 'wx',
       mode: 0o600,
     },
   );
-  await chmod(join(directory, '.env.production'), 0o600);
-  await writeFile(join(directory, '.gitignore'), '.env.production\nbackups/\nstorage/\n', {
+  const envPath = join(directory, options.mode === 'local' ? '.env' : '.env.production');
+  await chmod(envPath, 0o600);
+  await writeFile(join(directory, '.gitignore'), '.env\n.env.production\nbackups/\nstorage/\n', {
     encoding: 'utf8',
     flag: 'wx',
   });
   await writeFile(
     join(directory, '.bytecontent-install.json'),
-    `${JSON.stringify({ deployment: 'docker-compose', version: releaseInfo.platformVersion }, null, 2)}\n`,
+    `${JSON.stringify({ deployment: options.mode === 'local' ? 'docker-local' : 'docker-server', version: releaseInfo.platformVersion }, null, 2)}\n`,
     { encoding: 'utf8', flag: 'wx' },
   );
   console.log(`Created ${directory}. Secret values were generated and not displayed.`);
-  if (
-    !(await confirm(
-      'Pull the release images, start services, and apply migrations to this new database?',
-    ))
-  ) {
-    console.log(
-      'No services were started. Review .env.production, then run docker compose pull and up.',
-    );
+  const deployment: DeploymentMode = options.mode === 'local' ? 'docker-local' : 'docker-server';
+  const { envFile } = composeFiles(deployment);
+  if (!(await confirm('Pull the release images, start the CMS, and apply database migrations?'))) {
+    console.log(`No services were started. Review ${envFile}, then rerun this command to resume.`);
     return;
   }
-  await runDocker(directory, ['pull']);
-  await runDocker(directory, ['up', '-d']);
-  process.loadEnvFile(join(directory, '.env.production'));
-  const baseUrl = `https://${domain}`;
-  console.log('Waiting for HTTPS and database readiness.');
-  await waitReady(baseUrl);
-  await setupOwner(baseUrl);
+  await runDocker(directory, ['pull'], deployment);
+  await runDocker(directory, ['up', '-d'], deployment);
+  const environment = parseEnv(await readFile(join(directory, envFile), 'utf8'));
+  const baseUrl = options.mode === 'local' ? 'http://localhost:3000' : `https://${domain}`;
+  console.log(
+    `Waiting for ${options.mode === 'local' ? 'local' : 'HTTPS'} and database readiness.`,
+  );
+  await waitReady(baseUrl, options.mode);
+  await setupOwner(baseUrl, environment.SETUP_TOKEN);
   console.log(`ByteContent is ready at ${baseUrl}. Sign in at ${baseUrl}/login.`);
 }
 

@@ -17,8 +17,10 @@ Platform releases are tagged `vX.Y.Z`, matching
 
 Pushing a `v*` tag starts `.github/workflows/release-compatibility.yml`. It
 checks native tests on Node.js 24 and 25 and Docker Compose readiness on Node.js
-24 against PostgreSQL 17. The Docker check also mounts a digest-pinned plugin and requires
-the API logs to confirm it was accepted. Native isolated lock tests and the
+24 against PostgreSQL 17. Docker CI starts both the HTTPS server Compose stack
+and the loopback-only local stack, and requires each API to become ready. The
+Docker check also mounts a digest-pinned plugin and requires the API logs to
+confirm it was accepted. Native isolated lock tests and the
 plugin behavior suite run in CI. It creates a report with the CI run URL and
 commit, and attaches the report to the GitHub release. The workflow creates the
 release if the tag was pushed directly, or replaces its assets if the release

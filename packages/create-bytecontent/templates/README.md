@@ -1,37 +1,50 @@
 # ByteContent installation
 
-This directory contains the Docker Compose deployment for ByteContent
-{{VERSION}}. `.env.production` contains generated credentials; keep it private
-and out of source control.
+This directory contains ByteContent {{VERSION}}. The default installation is
+local and available at `http://localhost:3000`; it needs no domain or TLS.
+Generated credentials are stored in `.env` for local mode or `.env.production`
+for server mode. Keep these files private and out of source control.
 
-## Services
+## Local mode
+
+```bash
+docker compose --env-file .env -f docker-compose.local.yml ps
+docker compose --env-file .env -f docker-compose.local.yml logs -f
+```
+
+The local Compose file binds the Admin Studio to `127.0.0.1` only. Change
+`ADMIN_PORT` in `.env` and rerun `docker compose ... up -d` to use another local
+port. Data is stored in named Docker volumes and survives container restarts.
+
+## Server mode
+
+Server mode uses Caddy for HTTPS and requires a public DNS name pointing to the
+server, with ports 80 and 443 reachable.
 
 ```bash
 docker compose --env-file .env.production -f docker-compose.prod.yml ps
 docker compose --env-file .env.production -f docker-compose.prod.yml logs -f
 ```
 
-The Compose stack starts Caddy, the Admin Studio, the API, and PostgreSQL.
-Database migrations run when the API starts. Data is stored in named Docker
-volumes.
-
-## Update container images
-
-Edit `BYTECONTENT_VERSION` in `.env.production`, then pull and restart:
+To move a local installation to a server, copy `.env` to `.env.production`, set
+`DOMAIN` to the server's hostname and `COOKIE_SECURE=true`, and make that DNS
+name point to the server. Stop the local containers without deleting volumes,
+then start the production Compose file:
 
 ```bash
+cp .env .env.production
+# Edit DOMAIN and set COOKIE_SECURE=true in .env.production.
+docker compose --env-file .env -f docker-compose.local.yml down
 docker compose --env-file .env.production -f docker-compose.prod.yml pull
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d
 ```
 
-Before changing versions on a live installation, create and verify a database
-and media backup. Read the ByteContent release notes and compatibility report
-for the target version first. Keep the previous version available for
-recovery.
+The database and media volumes are shared by both Compose files. Back up the
+installation before moving it to another host.
 
-## Configuration and recovery
+## Updates and recovery
 
-The deployment settings are in `.env.production`; do not overwrite it with the
-example file after setup. Review `docs/operations/backup-restore.md` in the
-ByteContent source repository for the backup and restore procedure. Protect
-the database and media volumes together.
+Changing `BYTECONTENT_VERSION` in the selected env file and running `docker
+compose ... pull` followed by `docker compose ... up -d` updates the images.
+Before updating a live installation, create and verify database and media
+backups. Keep the database and media volumes together.

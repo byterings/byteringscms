@@ -861,11 +861,21 @@ then asks before starting services and applying migrations. The DNS name must
 point to the server, and ports 80 and 443 must be reachable for HTTPS. The
 installer waits for readiness and creates the first administrator.
 
-After the installer package and images are published, the short path will be
-`npx create-bytecontent`. It requires Node.js 24 or later, Docker Engine, Compose v2,
-and a public DNS name. The release workflow publishes versioned images and a
-compatibility report; publishing the npm package requires the repository's
-release credentials to be configured.
+After the installer package and images are published, create a local CMS with
+Node.js 24 or later and Docker Engine with Compose v2:
+
+```bash
+npx create-bytecontent@latest my-cms
+```
+
+The installer starts the versioned services, applies migrations, creates the
+first administrator and opens the Admin Studio at `http://localhost:3000`. No
+domain is needed for local use. To install directly on a server with a public
+domain and ports 80/443 open, use `npx create-bytecontent@latest my-cms --mode
+server`. The generated project includes both Compose configurations and keeps
+database/media data in named volumes so a local installation can later be
+moved to a domain deployment. Install the **Headless CMS** template from
+**Templates & plugins** after signing in.
 
 ### Common commands
 
