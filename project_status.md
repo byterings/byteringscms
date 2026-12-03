@@ -78,6 +78,17 @@ tests (6), isolated API plugin tests (6), API typecheck, changed-file lint, and
 workspace formatting passed. Docker readiness and the CI browser download await
 the next release compatibility run.
 
+## Editable Docker project installer (2026-12-03)
+
+The local `create-bytecontent` path now packages a release-matched source
+bundle, writes an editable monorepo into the destination directory, and builds
+the API and Admin Studio from that directory with Docker Compose. PostgreSQL
+and media remain in persistent Docker volumes. The generated project README
+documents the source layout, rebuilding, logs, and shutdown. Server mode
+continues to use versioned prebuilt images. CI builds the source bundle and
+validates the new Compose configuration. This change is local until the next
+npm release; a real Docker build/start still requires a Docker-capable host.
+
 ## v0.1.2 Node.js support release (2026-12-03)
 
 The published v0.1.1 installer rejected Node 25 before checking Docker. The
@@ -182,10 +193,10 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
   compatibility evidence workflow are implemented. The workflow needs a
   tagged GitHub release run before it can provide live evidence.
-- R-1002/R-1003: Guided source and checkout-based Docker installers are
-  implemented. Standalone `create-bytecontent` code and versioned image
-  publishing are implemented; public npm/registry setup and Docker-host run
-  remain external release steps.
+- R-1002/R-1003: Guided native source and Docker installers are implemented.
+  The standalone installer now scaffolds editable source for local Docker runs;
+  server deployments use prebuilt versioned images. Public npm/registry setup
+  and Docker-host release runs remain external release steps.
 - R-1004: Initial `version` and `doctor` commands are implemented. Migration
   state and full update diagnostics remain to be added.
 - R-1005: Docker `update --version` now requires a passing release report,

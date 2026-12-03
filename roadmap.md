@@ -20,6 +20,7 @@ compatibility use `R-11xx` and `R-12xx`.
 | ID | Title | Description | Priority | Status |
 | -- | ----- | ----------- | -------- | ------ |
 | R-000 | Documentation baseline | Hygiene files, AGPL license, ADRs 001–027, real context/roadmap/status, aligned README/plan/agent guide | High | done |
+| R-013 | Editable Docker project installer | Package a release-matched CMS source scaffold in `create-bytecontent`, then build/run the generated local project with Docker Compose | High | done |
 
 ## Phase 0 — Repository and engineering foundation
 

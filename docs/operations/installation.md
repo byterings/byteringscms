@@ -8,8 +8,10 @@ Two supported paths: **Docker Compose** (recommended for servers) and a
 Requirements: Node.js 24 or later and Docker Engine with Compose v2. Server mode
 also needs a public DNS name pointing to the server and ports 80/443 open.
 
-The published installer defaults to local mode. It creates the CMS at
-`http://localhost:3000` without requiring a public domain:
+The published installer defaults to local mode. It creates an editable source
+project and builds the API and Admin Studio from that source with Docker
+Compose. PostgreSQL runs in a persistent Docker volume. No repository clone or
+public domain is needed:
 
 ```bash
 npx create-bytecontent@latest my-cms
@@ -20,6 +22,17 @@ For a server deployment, choose server mode:
 ```bash
 npx create-bytecontent@latest my-cms --mode server
 ```
+
+Local mode writes the monorepo source (`apps/`, `packages/`, `templates/`, and
+`plugins/`) into `my-cms` and runs `docker compose ... up --build`. To rebuild
+after editing source, run this from the generated folder:
+
+```bash
+docker compose --env-file .env -f docker-compose.source.yml up --build -d
+```
+
+The server mode remains image-based and expects a public domain, DNS pointing
+to the host, and ports 80/443 open.
 
 To install from a repository checkout instead, the guided production path is:
 

@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { access, chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseEnv } from 'node:util';
 import { setupRequestSchema } from '@byterings-dev/contracts';
 import { isValidDomain, makeEnvironment, supportsNodeMajor } from './config';
 
 type InstallMode = 'local' | 'server';
-type DeploymentMode = 'docker-local' | 'docker-server' | 'docker-compose';
+type DeploymentMode = 'source-docker' | 'docker-local' | 'docker-server' | 'docker-compose';
 
 function composeFiles(deployment: DeploymentMode): { envFile: string; composeFile: string } {
+  if (deployment === 'source-docker')
+    return { envFile: '.env', composeFile: 'docker-compose.source.yml' };
   return deployment === 'docker-local'
     ? { envFile: '.env', composeFile: 'docker-compose.local.yml' }
     : { envFile: '.env.production', composeFile: 'docker-compose.prod.yml' };
@@ -20,6 +23,10 @@ function composeFiles(deployment: DeploymentMode): { envFile: string; composeFil
 
 function deploymentMode(value: unknown): DeploymentMode {
   return value === 'docker-local' || value === 'local' ? 'docker-local' : 'docker-server';
+}
+
+function isLocalDeployment(deployment: DeploymentMode): boolean {
+  return deployment === 'source-docker' || deployment === 'docker-local';
 }
 
 function localBaseUrl(portValue: string | undefined): string {
@@ -150,6 +157,38 @@ async function copyTree(source: string, target: string): Promise<void> {
     const to = join(target, entry.name);
     if (entry.isDirectory()) await copyTree(from, to);
     else await writeFile(to, await readFile(from));
+  }
+}
+
+async function extractSourceProject(target: string): Promise<void> {
+  const archive = gunzipSync(
+    readFileSync(join(__dirname, '..', 'templates', 'source-project.tar.gz')),
+  );
+  const root = resolve(target);
+  let offset = 0;
+  while (offset + 512 <= archive.length) {
+    const header = archive.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) break;
+    const field = (start: number, length: number) =>
+      header
+        .subarray(start, start + length)
+        .toString('utf8')
+        .replace(/\0.*$/s, '');
+    const name = field(0, 100);
+    const prefix = field(345, 155);
+    const relativePath = prefix ? `${prefix}/${name}` : name;
+    const size = Number.parseInt(field(124, 12).trim() || '0', 8);
+    const type = field(156, 1) || '0';
+    const destination = resolve(root, relativePath);
+    if (destination !== root && !destination.startsWith(`${root}${sep}`))
+      throw new Error(`Source template contains an unsafe path: ${relativePath}`);
+    offset += 512;
+    if (type === '5') await mkdir(destination, { recursive: true });
+    else if (type === '0') {
+      await mkdir(dirname(destination), { recursive: true });
+      await writeFile(destination, archive.subarray(offset, offset + size));
+    } else throw new Error(`Source template contains an unsupported file type: ${relativePath}`);
+    offset += Math.ceil(size / 512) * 512;
   }
 }
 
@@ -286,7 +325,7 @@ async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
     console.log(
-      'Usage: npx create-bytecontent [directory] [--mode local|server]\n\nCreates a local CMS at http://localhost:3000 by default. Use --mode server for a public-domain deployment.',
+      'Usage: npx create-bytecontent [directory] [--mode local|server]\n\nCreates an editable ByteContent source project and runs it with Docker Compose at http://localhost:3000. Use --mode server for a prebuilt public-domain deployment.',
     );
     return;
   }
@@ -317,7 +356,8 @@ async function main(): Promise<void> {
         .then((raw) => JSON.parse(raw) as { deployment?: DeploymentMode })
         .catch(() => null);
       if (!marker) throw new Error(`${directory} is not an installation; no files were changed.`);
-      let deployment = deploymentMode(marker.deployment);
+      let deployment: DeploymentMode =
+        marker.deployment === 'source-docker' ? 'source-docker' : deploymentMode(marker.deployment);
       let migrated = false;
       if (marker.deployment === 'docker-compose' && options.mode === 'local') {
         const oldEnv = parseEnv(await readFile(join(directory, '.env.production'), 'utf8'));
@@ -346,15 +386,20 @@ async function main(): Promise<void> {
         .catch(() => null);
       if (!environment) throw new Error(`${envFile} is missing or invalid; no files were changed.`);
       const domain = environment.DOMAIN;
-      if (deployment !== 'docker-local' && (!domain || !isValidDomain(domain)))
+      if (!isLocalDeployment(deployment) && (!domain || !isValidDomain(domain)))
         throw new Error('Existing server installation has an invalid DOMAIN.');
-      const baseUrl =
-        deployment === 'docker-local' ? localBaseUrl(environment.ADMIN_PORT) : `https://${domain}`;
+      const baseUrl = isLocalDeployment(deployment)
+        ? localBaseUrl(environment.ADMIN_PORT)
+        : `https://${domain}`;
       if (!migrated && !(await confirm(`Resume this ByteContent installation at ${directory}?`)))
         return;
-      await runDocker(directory, ['pull'], deployment);
-      await runDocker(directory, ['up', '-d'], deployment);
-      await waitReady(baseUrl, deployment === 'docker-local' ? 'local' : 'server');
+      if (deployment === 'source-docker')
+        await runDocker(directory, ['up', '--build', '-d'], deployment);
+      else {
+        await runDocker(directory, ['pull'], deployment);
+        await runDocker(directory, ['up', '-d'], deployment);
+      }
+      await waitReady(baseUrl, isLocalDeployment(deployment) ? 'local' : 'server');
       await setupOwner(baseUrl, environment.SETUP_TOKEN);
       return;
     }
@@ -367,7 +412,18 @@ async function main(): Promise<void> {
     throw new Error('Enter a valid domain name without a scheme or path.');
 
   await mkdir(directory, { recursive: true });
-  await copyTree(join(__dirname, '..', 'templates'), directory);
+  if (options.mode === 'local') await extractSourceProject(directory);
+  else await copyTree(join(__dirname, '..', 'templates'), directory);
+  const templates = join(__dirname, '..', 'templates');
+  if (options.mode === 'local') {
+    await writeFile(
+      join(directory, 'README.md'),
+      (await readFile(join(templates, 'README-source.md'), 'utf8')).replaceAll(
+        '{{VERSION}}',
+        releaseInfo.platformVersion,
+      ),
+    );
+  }
   const readmePath = join(directory, 'README.md');
   const readme = await readFile(readmePath, 'utf8');
   await writeFile(
@@ -386,32 +442,48 @@ async function main(): Promise<void> {
   );
   const envPath = join(directory, options.mode === 'local' ? '.env' : '.env.production');
   await chmod(envPath, 0o600);
-  await writeFile(join(directory, '.gitignore'), '.env\n.env.production\nbackups/\nstorage/\n', {
-    encoding: 'utf8',
-    flag: 'wx',
-  });
+  if (options.mode === 'server')
+    await writeFile(join(directory, '.gitignore'), '.env\n.env.production\nbackups/\nstorage/\n', {
+      encoding: 'utf8',
+      flag: 'wx',
+    });
   await writeFile(
     join(directory, '.bytecontent-install.json'),
-    `${JSON.stringify({ deployment: options.mode === 'local' ? 'docker-local' : 'docker-server', version: releaseInfo.platformVersion }, null, 2)}\n`,
+    `${JSON.stringify({ deployment: options.mode === 'local' ? 'source-docker' : 'docker-server', version: releaseInfo.platformVersion }, null, 2)}\n`,
     { encoding: 'utf8', flag: 'wx' },
   );
   console.log(`Created ${directory}. Secret values were generated and not displayed.`);
-  const deployment: DeploymentMode = options.mode === 'local' ? 'docker-local' : 'docker-server';
+  const deployment: DeploymentMode = options.mode === 'local' ? 'source-docker' : 'docker-server';
   const { envFile } = composeFiles(deployment);
-  if (!(await confirm('Pull the release images, start the CMS, and apply database migrations?'))) {
+  if (
+    !(await confirm(
+      options.mode === 'local'
+        ? 'Build the source code, start the CMS with Docker Compose, and apply database migrations?'
+        : 'Pull the release images, start the CMS, and apply database migrations?',
+    ))
+  ) {
     console.log(`No services were started. Review ${envFile}, then rerun this command to resume.`);
     return;
   }
-  await runDocker(directory, ['pull'], deployment);
-  await runDocker(directory, ['up', '-d'], deployment);
+  if (deployment === 'source-docker')
+    await runDocker(directory, ['up', '--build', '-d'], deployment);
+  else {
+    await runDocker(directory, ['pull'], deployment);
+    await runDocker(directory, ['up', '-d'], deployment);
+  }
   const environment = parseEnv(await readFile(join(directory, envFile), 'utf8'));
-  const baseUrl = options.mode === 'local' ? 'http://localhost:3000' : `https://${domain}`;
+  const baseUrl =
+    options.mode === 'local' ? localBaseUrl(environment.ADMIN_PORT) : `https://${domain}`;
   console.log(
     `Waiting for ${options.mode === 'local' ? 'local' : 'HTTPS'} and database readiness.`,
   );
   await waitReady(baseUrl, options.mode);
   await setupOwner(baseUrl, environment.SETUP_TOKEN);
   console.log(`ByteContent is ready at ${baseUrl}. Sign in at ${baseUrl}/login.`);
+  if (deployment === 'source-docker')
+    console.log(
+      'The source is in this folder. After editing code, run docker compose --env-file .env -f docker-compose.source.yml up --build -d to rebuild.',
+    );
 }
 
 main().catch((error: unknown) => {

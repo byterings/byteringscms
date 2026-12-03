@@ -4,6 +4,7 @@ node_modules/
 
 # Build output
 dist/
+packages/create-bytecontent/templates/source-project.tar.gz
 build/
 .next/
 out/

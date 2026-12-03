@@ -861,20 +861,24 @@ then asks before starting services and applying migrations. The DNS name must
 point to the server, and ports 80 and 443 must be reachable for HTTPS. The
 installer waits for readiness and creates the first administrator.
 
-After the installer package and images are published, create a local CMS with
-Node.js 24 or later and Docker Engine with Compose v2:
+After the installer package is published, create a local, editable CMS project
+with Node.js 24 or later and Docker Engine with Compose v2:
 
 ```bash
 npx create-bytecontent@latest my-cms
 ```
 
-The installer starts the versioned services, applies migrations, creates the
-first administrator and opens the Admin Studio at `http://localhost:3000`. No
-domain is needed for local use. To install directly on a server with a public
-domain and ports 80/443 open, use `npx create-bytecontent@latest my-cms --mode
-server`. The generated project includes both Compose configurations and keeps
-database/media data in named volumes so a local installation can later be
-moved to a domain deployment. Install the **Headless CMS** template from
+The installer creates a source project folder, builds its API and Admin Studio
+Docker images from that source, applies migrations, and opens the Admin Studio
+at `http://localhost:3000`. PostgreSQL and the CMS services run in Docker; no
+domain or repository clone is needed. The folder contains the editable
+`apps/`, `packages/`, `templates/`, and `plugins/` source. After editing code,
+run `docker compose --env-file .env -f docker-compose.source.yml up --build -d`
+from that folder to rebuild. Database and media data stay in named volumes.
+
+For a server deployment with a public domain and ports 80/443 open, use
+`npx create-bytecontent@latest my-cms --mode server`; this mode runs the
+published prebuilt images. Install the **Headless CMS** template from
 **Templates & plugins** after signing in.
 
 ### Common commands

@@ -10,7 +10,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "Create a self-hosted ByteContent Docker Compose installation",
+  "description": "Create an editable ByteContent source project with Docker Compose",
   "engines": {
     "node": ">=24"
   },
@@ -25,6 +25,7 @@
     "release-support.json"
   ],
   "scripts": {
+    "prepack": "node ../../scripts/build-source-template.mjs",
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "lint": "eslint src",
