@@ -70,13 +70,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const switchTenant = useCallback(
     async (tenantId: string) => {
+      await queryClient.cancelQueries({ queryKey: SESSION_KEY });
       const res = await api.request<{ data: Session }>('/auth/switch-tenant', {
         method: 'POST',
         body: { tenantId },
       });
-      // Everything cached belongs to the previous tenant.
-      queryClient.clear();
+      // Keep the observed session query alive so the tenant selector updates immediately.
       setSession(res.data);
+      // Everything else cached belongs to the previous tenant.
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== SESSION_KEY[0],
+      });
     },
     [queryClient, setSession],
   );

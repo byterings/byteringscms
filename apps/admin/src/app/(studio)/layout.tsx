@@ -93,7 +93,8 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
               id="tenant-switcher"
               value={session.activeTenant?.id ?? ''}
               onChange={async (event) => {
-                await switchTenant(event.target.value);
+                const tenantId = event.currentTarget.value;
+                await switchTenant(tenantId);
                 router.push('/dashboard');
               }}
             >

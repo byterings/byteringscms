@@ -106,6 +106,10 @@ to the new tenant. Tenant creation uses the existing platform-protected API.
 Admin typecheck and production build passed. Database-backed tenant creation
 was not exercised in this environment.
 
+Tenant switching now updates the observed session query without clearing it,
+while removing tenant-scoped cached data, so the sidebar selector reflects the
+selected tenant immediately.
+
 ## v0.1.2 Node.js support release (2026-12-03)
 
 The published v0.1.1 installer rejected Node 25 before checking Docker. The
