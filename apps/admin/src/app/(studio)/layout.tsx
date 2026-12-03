@@ -75,7 +75,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white px-3 py-4">
+      <aside className="sticky top-0 flex h-screen max-h-screen w-60 shrink-0 self-start flex-col border-r border-slate-200 bg-white px-3 py-4">
         <div className="mb-4 flex items-center gap-2 px-2.5">
           <LogoMark size={28} />
           <span className="text-sm font-semibold">
@@ -112,7 +112,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
           </p>
         ) : null}
 
-        <nav className="flex-1 overflow-y-auto" aria-label="Main">
+        <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="Main">
           <div className="mt-4 space-y-0.5">
             <NavLink href="/dashboard" icon={Home}>
               Dashboard
