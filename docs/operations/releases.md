@@ -20,7 +20,9 @@ checks native tests on Node.js 24 and 25 and Docker Compose readiness on Node.js
 24 against PostgreSQL 17. The Docker check also mounts a digest-pinned plugin and requires
 the API logs to confirm it was accepted. Native isolated lock tests and the
 plugin behavior suite run in CI. It creates a report with the CI run URL and
-commit, and attaches the report to the GitHub release. The report distinguishes
+commit, and attaches the report to the GitHub release. The workflow creates the
+release if the tag was pushed directly, or replaces its assets if the release
+already exists. The report distinguishes
 actual passing test combinations from the open-ended Node.js support floor.
 The workflow then publishes
 versioned API and Admin images to GHCR.

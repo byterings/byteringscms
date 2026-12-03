@@ -95,6 +95,18 @@ and release metadata checks passed. Full demo startup and Docker Compose CI
 readiness still require a working Docker daemon, which is unavailable in this
 environment.
 
+## Workflow pre-release audit (2026-12-03)
+
+Both GitHub workflow files parse as YAML. Workspace formatting, lint, typecheck,
+build, release metadata checks, and unit tests passed on Node.js 24 and 25.
+The release publishing step now supports both directly pushed tags and tags
+whose GitHub Release was created ahead of the workflow, replacing generated
+assets when needed. The full CI database suites, Playwright E2E, Docker build
+and readiness jobs could not be executed locally because PostgreSQL and Docker
+are unavailable. The npm audit request could not reach registry.npmjs.org due
+to DNS/network failure; the GitHub workflow must rerun these environment-bound
+checks before publishing.
+
 ---
 
 ## Completed
