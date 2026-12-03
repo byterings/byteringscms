@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidDomain, makeEnvironment } from './config';
+import { isValidDomain, makeEnvironment, supportsNodeMajor } from './config';
 
 describe('create-bytecontent configuration', () => {
   it('accepts hostnames and rejects URLs or invalid labels', () => {
@@ -18,5 +18,13 @@ describe('create-bytecontent configuration', () => {
     expect(secrets).toHaveLength(3);
     expect(new Set(secrets).size).toBe(3);
     expect(secrets.every((secret) => secret && secret.length >= 40)).toBe(true);
+  });
+
+  it('supports Node.js 24 and every later major', () => {
+    expect(supportsNodeMajor(23)).toBe(false);
+    expect(supportsNodeMajor(24)).toBe(true);
+    expect(supportsNodeMajor(25)).toBe(true);
+    expect(supportsNodeMajor(26)).toBe(true);
+    expect(supportsNodeMajor(24.5)).toBe(false);
   });
 });

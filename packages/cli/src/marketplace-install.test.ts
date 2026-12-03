@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { releaseSupportSchema } from '@byterings-dev/contracts';
-import { postgresMajorFromVersionNumber, verifyPluginReleaseEvidence } from './marketplace-install';
+import {
+  installationTarget,
+  postgresMajorFromVersionNumber,
+  verifyPluginReleaseEvidence,
+} from './marketplace-install';
 
 const target = {
   platformVersion: '1.2.3',
@@ -16,9 +20,9 @@ const report = releaseSupportSchema.parse({
   sdkVersion: '1.2.3',
   contractsVersion: '1.2.3',
   support: {
-    node: { supportedMajorVersions: [24] },
+    node: { minimumMajorVersion: 24, supportedMajorVersions: [24, 25] },
     postgres: { supportedMajorVersions: [17] },
-    deployments: ['docker-compose'],
+    deployments: ['native', 'docker-compose'],
     api: 'v1',
   },
   compatibilityEvidence: { results: [] },
@@ -41,6 +45,18 @@ const report = releaseSupportSchema.parse({
 });
 
 describe('marketplace compatibility report gate', () => {
+  it('accepts newer Node majors while using exact evidence for the target deployment', () => {
+    expect(
+      installationTarget(report, target.platformVersion, 'native', 'v26.0.0', 17).nodeMajor,
+    ).toBe(26);
+    expect(() =>
+      installationTarget(report, target.platformVersion, 'native', 'v23.0.0', 17),
+    ).toThrow(/requires 24\+/);
+    expect(
+      installationTarget(report, target.platformVersion, 'docker-compose', 'v26.0.0', 17).nodeMajor,
+    ).toBe(24);
+  });
+
   it('parses the server version number returned by PostgreSQL', () => {
     expect(postgresMajorFromVersionNumber('170004')).toBe(17);
     expect(() => postgresMajorFromVersionNumber('17.4')).toThrow();

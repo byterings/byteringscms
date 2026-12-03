@@ -794,7 +794,7 @@ confidently misleads the next developer.
 
 ## 17. Prerequisites
 
--   Node.js 24.x and pnpm 10 (`npm i -g pnpm@10`)
+-   Node.js 24 or later and pnpm 10 (`npm i -g pnpm@10`)
 -   PostgreSQL 17.x (Docker Compose, a native install, or
     `scripts/local-postgres.ps1` on Windows without admin rights)
 -   Git
@@ -862,7 +862,7 @@ point to the server, and ports 80 and 443 must be reachable for HTTPS. The
 installer waits for readiness and creates the first administrator.
 
 After the installer package and images are published, the short path will be
-`npx create-bytecontent`. It requires Node.js 24, Docker Engine, Compose v2,
+`npx create-bytecontent`. It requires Node.js 24 or later, Docker Engine, Compose v2,
 and a public DNS name. The release workflow publishes versioned images and a
 compatibility report; publishing the npm package requires the repository's
 release credentials to be configured.

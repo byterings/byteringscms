@@ -9,8 +9,15 @@ const tag = process.env.GITHUB_REF_NAME;
 if (tag !== `v${manifest.platformVersion}`) {
   throw new Error(`Release tag ${tag} does not match platform version ${manifest.platformVersion}`);
 }
-if (!manifest.support.node.supportedMajorVersions.includes(nodeMajor)) {
-  throw new Error(`Node.js ${nodeMajor} is not declared as supported`);
+const minimumNodeMajor =
+  manifest.support.node.minimumMajorVersion ??
+  Math.min(...manifest.support.node.supportedMajorVersions);
+const testedNodeMajors =
+  deployment === 'docker-compose'
+    ? manifest.support.node.supportedMajorVersions
+    : (manifest.support.node.testedMajorVersions ?? manifest.support.node.supportedMajorVersions);
+if (nodeMajor < minimumNodeMajor || !testedNodeMajors.includes(nodeMajor)) {
+  throw new Error(`Node.js ${nodeMajor} is not configured for ${deployment} compatibility testing`);
 }
 if (!manifest.support.postgres.supportedMajorVersions.includes(postgresMajor)) {
   throw new Error(`PostgreSQL ${postgresMajor} is not declared as supported`);

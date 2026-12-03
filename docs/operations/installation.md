@@ -74,7 +74,7 @@ It deletes expired sessions, prunes audit events older than
 
 ## 2. Native install
 
-Requirements: Node.js 24.x, pnpm 10, PostgreSQL 17.x.
+Requirements: Node.js 24 or later, pnpm 10, PostgreSQL 17.x.
 
 The guided installer assumes that PostgreSQL and a non-superuser application
 role already exist. From the repository root, run:

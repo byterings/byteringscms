@@ -9,16 +9,20 @@ Platform releases are tagged `vX.Y.Z`, matching
 3. Update `.nvmrc`, Dockerfiles, and the compatibility matrix when the
    supported runtime range changes.
 4. Run formatting, lint, typecheck, unit/integration tests, and end-to-end
-   checks on Node.js 24 and PostgreSQL 17.
+   checks on Node.js 24 and 25 and PostgreSQL 17. The CLI and installer engine
+   floor is Node.js 24; later majors are accepted, with exact support evidence
+   reported only for majors that CI has tested. Docker images currently run
+   Node.js 24 internally.
 5. Confirm the Docker daemon can build and start the production Compose stack.
 
 Pushing a `v*` tag starts `.github/workflows/release-compatibility.yml`. It
-checks native tests and Docker Compose readiness against Node.js 24 and
-PostgreSQL 17. The Docker check also mounts a digest-pinned plugin and requires
+checks native tests on Node.js 24 and 25 and Docker Compose readiness on Node.js
+24 against PostgreSQL 17. The Docker check also mounts a digest-pinned plugin and requires
 the API logs to confirm it was accepted. Native isolated lock tests and the
-plugin behavior suite run in CI. It creates a report with the CI run URL and commit, and attaches
-the report to the GitHub release. The report distinguishes actual passing
-test combinations from declared support ranges. The workflow then publishes
+plugin behavior suite run in CI. It creates a report with the CI run URL and
+commit, and attaches the report to the GitHub release. The report distinguishes
+actual passing test combinations from the open-ended Node.js support floor.
+The workflow then publishes
 versioned API and Admin images to GHCR.
 
 The first GHCR release packages must be made public in GitHub Packages before

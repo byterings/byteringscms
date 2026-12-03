@@ -10,7 +10,11 @@ describe('releaseSupportSchema', () => {
       sdkVersion: '1.2.3',
       contractsVersion: '1.2.3',
       support: {
-        node: { supportedMajorVersions: [24] },
+        node: {
+          minimumMajorVersion: 24,
+          supportedMajorVersions: [24],
+          testedMajorVersions: [24, 25],
+        },
         postgres: { supportedMajorVersions: [17] },
         deployments: ['native', 'docker-compose'],
         api: 'v1',
@@ -30,7 +34,9 @@ describe('releaseSupportSchema', () => {
       },
       pluginCompatibilityEvidence: { results: [] },
     });
+    expect(parsed.support.node.minimumMajorVersion).toBe(24);
     expect(parsed.support.node.supportedMajorVersions).toEqual([24]);
+    expect(parsed.support.node.testedMajorVersions).toEqual([24, 25]);
   });
 
   it('rejects evidence without a commit and test run URL', () => {
@@ -52,5 +58,24 @@ describe('releaseSupportSchema', () => {
       pluginCompatibilityEvidence: { results: [] },
     });
     expect(result.success).toBe(false);
+  });
+
+  it('accepts legacy Node support metadata without a minimum version', () => {
+    const parsed = releaseSupportSchema.safeParse({
+      schemaVersion: 1,
+      platformVersion: '1.2.3',
+      cliVersion: '1.2.3',
+      sdkVersion: '1.2.3',
+      contractsVersion: '1.2.3',
+      support: {
+        node: { supportedMajorVersions: [24] },
+        postgres: { supportedMajorVersions: [17] },
+        deployments: ['native'],
+        api: 'v1',
+      },
+      compatibilityEvidence: { results: [] },
+      pluginCompatibilityEvidence: { results: [] },
+    });
+    expect(parsed.success).toBe(true);
   });
 });

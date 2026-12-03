@@ -21,10 +21,27 @@ export function nodeSupportCheck(
   support: ReleaseSupport['support']['node'],
 ): DoctorCheck {
   const major = Number(version.replace(/^v/, '').split('.')[0]);
-  const supported = support.supportedMajorVersions.includes(major);
+  const supported =
+    support.minimumMajorVersion !== undefined
+      ? major >= support.minimumMajorVersion
+      : support.supportedMajorVersions.includes(major);
   if (supported)
-    return { name: 'Node.js', status: 'pass', detail: `${version} (supported major version)` };
-  return { name: 'Node.js', status: 'fail', detail: `${version} (unsupported)` };
+    return {
+      name: 'Node.js',
+      status: 'pass',
+      detail:
+        support.minimumMajorVersion === undefined
+          ? `${version} (supported major version)`
+          : `${version} (supported; minimum major ${support.minimumMajorVersion})`,
+    };
+  return {
+    name: 'Node.js',
+    status: 'fail',
+    detail:
+      support.minimumMajorVersion === undefined
+        ? `${version} (unsupported)`
+        : `${version} (unsupported; minimum major ${support.minimumMajorVersion})`,
+  };
 }
 
 async function exists(path: string): Promise<boolean> {

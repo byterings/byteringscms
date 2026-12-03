@@ -1,6 +1,6 @@
 {
   "name": "@byterings-dev/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "repository": {
     "type": "git",
     "url": "https://github.com/byterings/byteringscms.git",
@@ -11,7 +11,7 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24"
   },
   "description": "Developer CLI: schema export/diff/push, type generation, templates.",
   "main": "dist/commands.js",

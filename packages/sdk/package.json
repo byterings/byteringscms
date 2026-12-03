@@ -1,12 +1,15 @@
 {
   "name": "@byterings-dev/sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "repository": {
     "type": "git",
     "url": "https://github.com/byterings/byteringscms.git",
     "directory": "packages/sdk"
   },
   "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "publishConfig": {
     "access": "public"
   },

@@ -15,9 +15,13 @@ const pluginResults = documents
   .filter(({ name }) => name.startsWith('plugin-compatibility-'))
   .map(({ value }) => value);
 
-for (const nodeMajor of manifest.support.node.supportedMajorVersions) {
-  for (const postgresMajor of manifest.support.postgres.supportedMajorVersions) {
-    for (const deployment of manifest.support.deployments) {
+for (const deployment of manifest.support.deployments) {
+  const nodeMajors =
+    deployment === 'docker-compose'
+      ? manifest.support.node.supportedMajorVersions
+      : (manifest.support.node.testedMajorVersions ?? manifest.support.node.supportedMajorVersions);
+  for (const nodeMajor of nodeMajors) {
+    for (const postgresMajor of manifest.support.postgres.supportedMajorVersions) {
       const tested = results.some(
         (result) =>
           result.nodeMajor === nodeMajor &&
@@ -34,9 +38,13 @@ for (const nodeMajor of manifest.support.node.supportedMajorVersions) {
   }
 }
 
-for (const nodeMajor of manifest.support.node.supportedMajorVersions) {
-  for (const postgresMajor of manifest.support.postgres.supportedMajorVersions) {
-    for (const deployment of manifest.support.deployments) {
+for (const deployment of manifest.support.deployments) {
+  const nodeMajors =
+    deployment === 'docker-compose'
+      ? manifest.support.node.supportedMajorVersions
+      : (manifest.support.node.testedMajorVersions ?? manifest.support.node.supportedMajorVersions);
+  for (const nodeMajor of nodeMajors) {
+    for (const postgresMajor of manifest.support.postgres.supportedMajorVersions) {
       const tested = pluginResults.some(
         (result) =>
           result.pluginId === 'cms-publishing' &&

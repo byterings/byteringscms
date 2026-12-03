@@ -14,7 +14,7 @@ Not done (requires infrastructure outside this repository):
   bundle booted against PostgreSQL; Next.js standalone tracing ran), but
   `docker compose up --build` has not been executed yet.
 
-Branch: `clisetup` (lifecycle work; local commits are not pushed).
+Branch: `dev`.
 
 ---
 
@@ -42,7 +42,7 @@ Branch: `clisetup` (lifecycle work; local commits are not pushed).
 | CLI browse/update guide commands | manually exercised |
 | Native database integration tests | not run; PostgreSQL is not reachable in this environment |
 | Docker image build/start | not run; Docker daemon access is denied in this environment |
-| Runtime version | Node.js 25.6.1; project supports Node.js 24 |
+| Runtime version | Node.js 25.6.1; packages accept Node.js 24 and later |
 | Release compatibility workflow | added; awaits a tagged GitHub release run |
 
 ## npm scope update (2026-12-02)
@@ -78,14 +78,22 @@ tests (6), isolated API plugin tests (6), API typecheck, changed-file lint, and
 workspace formatting passed. Docker readiness and the CI browser download await
 the next release compatibility run.
 
-## v0.1.1 release alignment (2026-12-03)
+## v0.1.2 Node.js support update (2026-12-03)
 
-Release package manifests, support manifests, Docker defaults, and standalone
-installer templates are aligned to `0.1.1`. The Playwright browser install
-matches the test runner's Chromium build, and API environment parsing accepts
-Compose's empty optional `S3_ENDPOINT` while rejecting malformed non-empty
-URLs. Tagged compatibility evidence has not yet been produced for `v0.1.1`;
-the configured Git remote currently has only the `v0.1.0` tag.
+The published v0.1.1 installer rejected Node 25 before checking Docker. The
+next release packages now declare Node.js `>=24`, and the installer and CLI
+support checks accept every major from 24 onward. The release workflow will
+record native compatibility results for Node 24 and 25, and Docker Compose
+readiness with the Node 24 platform image. Publishable packages, platform
+manifests, Docker defaults, and installer templates are staged at `0.1.2`; no
+v0.1.2 tag or npm release has been created yet.
+
+Validation on Node 24 and Node 25 passed for contracts (23), SDK (5), CLI (30),
+and installer (3) tests. Node 25 isolated API plugin tests (6), workspace
+typecheck, build, lint, format, release-version checks, installer-asset checks,
+and release metadata checks passed. Full demo startup and Docker Compose CI
+readiness still require a working Docker daemon, which is unavailable in this
+environment.
 
 ---
 
@@ -203,7 +211,7 @@ None.
 - Native PostgreSQL 17 via `scripts/local-postgres.ps1` (no Docker).
 - PostgreSQL 17 client tools (pg_dump/pg_restore/psql) in
   `%LOCALAPPDATA%\byterings\pgclient`; set `PG_BIN` to run the restore drill.
-- Workspace checks use Node.js 25.6.1 in this environment; CI and the declared
-  supported major are Node.js 24 (`.nvmrc`).
+- Workspace checks use Node.js 25.6.1 in this environment. Node.js 24 remains
+  the `.nvmrc` default; package engines accept Node.js 24 and later.
 - PostgreSQL at localhost:5432 and the Docker daemon are not reachable from
   this execution environment; config-only and package tests are available.

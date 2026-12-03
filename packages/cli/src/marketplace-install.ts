@@ -190,8 +190,14 @@ export function installationTarget(
       ? Number(nodeVersion.replace(/^v/, '').split('.')[0])
       : support.support.node.supportedMajorVersions[0];
   if (!nodeMajor) throw new Error('No supported Node.js version is configured.');
-  const nodeSupported = support.support.node.supportedMajorVersions.includes(nodeMajor);
-  if (!nodeSupported) throw new Error(`Node.js ${nodeMajor} is outside the CLI support policy.`);
+  const minimumNodeMajor =
+    support.support.node.minimumMajorVersion ??
+    Math.min(...support.support.node.supportedMajorVersions);
+  if (nodeMajor < minimumNodeMajor) {
+    throw new Error(
+      `Node.js ${nodeMajor} is outside the CLI support policy (requires ${minimumNodeMajor}+).`,
+    );
+  }
   if (!support.support.postgres.supportedMajorVersions.includes(postgresMajor)) {
     throw new Error(`Connected PostgreSQL ${postgresMajor} is outside the CLI support policy.`);
   }

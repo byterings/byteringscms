@@ -4,6 +4,10 @@ export function makeSecret(): string {
   return randomBytes(32).toString('base64url');
 }
 
+export function supportsNodeMajor(major: number): boolean {
+  return Number.isInteger(major) && major >= 24;
+}
+
 export function isValidDomain(value: string): boolean {
   if (value.length > 253 || value.split('.').length < 2) return false;
   return value

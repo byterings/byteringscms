@@ -65,7 +65,11 @@ program
       cliVersion: cliPackage.version,
       platformVersion: release.platformVersion,
       nodeVersion: process.version,
-      supportedNodeMajors: release.support.node.supportedMajorVersions,
+      minimumSupportedNodeMajor:
+        release.support.node.minimumMajorVersion ??
+        Math.min(...release.support.node.supportedMajorVersions),
+      testedNodeMajors:
+        release.support.node.testedMajorVersions ?? release.support.node.supportedMajorVersions,
       testedCombinations: release.compatibilityEvidence.results,
     };
     if (opts.json) console.log(JSON.stringify(info, null, 2));
@@ -73,7 +77,7 @@ program
       console.log(`ByteContent CLI ${info.cliVersion}`);
       console.log(`Platform release ${info.platformVersion}`);
       console.log(
-        `Node.js ${info.nodeVersion} (supported major versions: ${info.supportedNodeMajors.join(', ')})`,
+        `Node.js ${info.nodeVersion} (supported major versions: ${info.minimumSupportedNodeMajor} and later; tested: ${info.testedNodeMajors.join(', ')})`,
       );
       console.log(`Published compatibility results: ${info.testedCombinations.length}`);
     }
@@ -325,9 +329,16 @@ program
   .description('Show supported Node.js and CLI update instructions for this installation')
   .action(async () => {
     const release = await loadReleaseSupport();
-    const supported = release.support.node.supportedMajorVersions.join(', ');
+    const minimumNode =
+      release.support.node.minimumMajorVersion ??
+      Math.min(...release.support.node.supportedMajorVersions);
+    const testedNodes = (
+      release.support.node.testedMajorVersions ?? release.support.node.supportedMajorVersions
+    ).join(', ');
     const deployment = await detectDeployment(process.cwd());
-    console.log(`Supported Node.js major versions: ${supported}`);
+    console.log(
+      `Supported Node.js major versions: ${minimumNode} and later (tested: ${testedNodes})`,
+    );
     console.log(`Current Node.js: ${process.version}`);
     console.log(`Current CLI: ${cliPackage.version}`);
     console.log(

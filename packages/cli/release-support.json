@@ -1,12 +1,14 @@
 {
   "schemaVersion": 1,
-  "platformVersion": "0.1.1",
-  "cliVersion": "0.1.1",
-  "sdkVersion": "0.1.1",
-  "contractsVersion": "0.1.1",
+  "platformVersion": "0.1.2",
+  "cliVersion": "0.1.2",
+  "sdkVersion": "0.1.2",
+  "contractsVersion": "0.1.2",
   "support": {
     "node": {
-      "supportedMajorVersions": [24]
+      "minimumMajorVersion": 24,
+      "supportedMajorVersions": [24],
+      "testedMajorVersions": [24, 25]
     },
     "postgres": {
       "supportedMajorVersions": [17],

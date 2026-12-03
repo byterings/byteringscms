@@ -16,9 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [24]
+        node: [24, 25]
         postgres: [17]
         deployment: [native, docker-compose]
+        exclude:
+          - node: 25
+            deployment: docker-compose
     services:
       postgres:
         image: postgres:${{ matrix.postgres }}-alpine

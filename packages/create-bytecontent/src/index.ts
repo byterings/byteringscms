@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { setupRequestSchema } from '@byterings-dev/contracts';
-import { isValidDomain, makeEnvironment } from './config';
+import { isValidDomain, makeEnvironment, supportsNodeMajor } from './config';
 
 const packageInfo = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
   version: string;
@@ -206,8 +206,8 @@ async function main(): Promise<void> {
     return;
   }
   const nodeMajor = Number(process.versions.node.split('.')[0]);
-  if (nodeMajor !== 24)
-    throw new Error(`Node.js 24 is required; current version is ${process.version}.`);
+  if (!supportsNodeMajor(nodeMajor))
+    throw new Error(`Node.js 24 or later is required; current version is ${process.version}.`);
   if (!(await commandWorks('docker', ['compose', 'version'])))
     throw new Error('Docker Engine with Compose v2 is required.');
   if (!(await commandWorks('docker', ['info', '--format', '{{.ServerVersion}}'])))

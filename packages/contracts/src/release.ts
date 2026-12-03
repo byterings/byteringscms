@@ -18,7 +18,14 @@ export const releaseSupportSchema = z.object({
   sdkVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   contractsVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   support: z.object({
-    node: z.object({ supportedMajorVersions: z.array(z.number().int().positive()).min(1) }),
+    node: z.object({
+      // minimumMajorVersion is the open-ended CLI/installer engine floor.
+      // supportedMajorVersions lists platform runtime majors. testedMajorVersions
+      // lists exact native/CLI majors tested. Older reports may omit both fields.
+      minimumMajorVersion: z.number().int().positive().optional(),
+      supportedMajorVersions: z.array(z.number().int().positive()).min(1),
+      testedMajorVersions: z.array(z.number().int().positive()).min(1).optional(),
+    }),
     postgres: z.object({ supportedMajorVersions: z.array(z.number().int().positive()).min(1) }),
     deployments: z.array(z.enum(['native', 'docker-compose'])).min(1),
     api: z.string().min(1),

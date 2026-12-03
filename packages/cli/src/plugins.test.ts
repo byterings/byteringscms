@@ -104,7 +104,7 @@ describe('trusted local plugin lifecycle', () => {
     await mkdir(join(root, 'plugins'));
     await createPlugin(source, '1.0.0', 'first', { platform: { minVersion: '0.2.0' } });
     await expect(installLocalPlugin(root, source, false, async () => true)).rejects.toThrow(
-      'not 0.1.1',
+      'not 0.1.2',
     );
     await rm(source, { recursive: true, force: true });
     await createPlugin(source, '1.0.0', 'first', { dependencies: { 'some-package': '1.0.0' } });
