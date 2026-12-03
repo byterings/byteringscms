@@ -21,6 +21,9 @@ administrator password is too short or otherwise invalid, it prompts again
 without restarting installation.
 
 When setup completes, open <http://localhost:3000> and sign in.
+In multi-tenant mode, open **Tenants** in the sidebar and choose **Add tenant**
+to create another organization. Your platform administrator account becomes
+the new tenant owner, and the studio switches to it after creation.
 
 ## Start the project later
 

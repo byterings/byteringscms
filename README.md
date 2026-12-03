@@ -878,7 +878,9 @@ from that folder to rebuild. On installation, choose `single` tenant mode
 (default) for one organization or `multi` for multiple isolated organizations.
 If the administrator password does not meet the rules, the installer asks for
 it again. The generated project README covers first start, later start/stop,
-logs, and rebuilding. Database and media data stay in named volumes.
+logs, and rebuilding. In multi-tenant mode, use **Tenants** in the Admin Studio
+to create additional organizations; your platform administrator account owns
+each one. Database and media data stay in named volumes.
 
 For a server deployment with a public domain and ports 80/443 open, use
 `npx create-bytecontent@latest my-cms --mode server`; this mode runs the

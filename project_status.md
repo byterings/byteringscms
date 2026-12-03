@@ -97,6 +97,15 @@ Administrator password validation errors are shown and the password prompt is
 repeated without restarting the installation. The generated source README now
 explains initial setup and routine start, stop, logs, and rebuild commands.
 
+## Multi-tenant provisioning UI (2026-12-03)
+
+The Admin Studio now exposes a Tenants page to platform administrators when
+multi-tenant mode is enabled. It lists installation tenants and provisions a
+new tenant with the current administrator as owner, then switches the session
+to the new tenant. Tenant creation uses the existing platform-protected API.
+Admin typecheck and production build passed. Database-backed tenant creation
+was not exercised in this environment.
+
 ## v0.1.2 Node.js support release (2026-12-03)
 
 The published v0.1.1 installer rejected Node 25 before checking Docker. The
@@ -150,7 +159,7 @@ release is not published yet.
 | ---- | ------- | ------------- |
 | R-000 | Documentation baseline, ADR-001 … ADR-027, AGPL-3.0 | `docs/decisions/` |
 | R-001 … R-007 | pnpm/Turborepo workspace, strict TS, NestJS API, Next.js Admin Studio, Prisma, CI, setup docs | root configs, `.github/workflows/ci.yml` |
-| R-101 … R-107 | Tenants, users, memberships, sessions (Argon2id, CSRF), API keys, tenant context, roles, audit, first-run setup, RLS | `apps/api/src/{auth,tenancy,members,audit,database}` |
+| R-101 … R-108 | Tenants, users, memberships, sessions (Argon2id, CSRF), API keys, tenant context, roles, audit, first-run setup, platform tenant administration, RLS | `apps/api/src/{auth,tenancy,members,audit,database}`, `apps/admin/src/app/(studio)/tenants` |
 | R-201 … R-204 | Field type registry (11 types) with shared validators, entity/field metadata, versions | `packages/contracts/src/fields.ts`, `apps/api/src/metadata` |
 | R-301 … R-306 | JSONB record engine: CRUD, validation, uniqueness, filters/sort/search/pagination, field permissions, optimistic concurrency, soft delete | `apps/api/src/records` |
 | R-401 … R-404 | Admin Studio: login/setup, schema builder, metadata-driven forms and lists, members, API keys, audit log; §15 e2e | `apps/admin` |

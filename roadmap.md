@@ -45,6 +45,7 @@ compatibility use `R-11xx` and `R-12xx`.
 | R-105 | Audit foundation | Audit event service and storage (ADR-024) | High | done |
 | R-106 | Bootstrap | Installation setup command creating the first tenant and owner; tenant switch | High | done |
 | R-107 | Tenant isolation suite | Two-tenant integration tests for every tenant-owned resource | High | done |
+| R-108 | Platform tenant administration | Platform admins can list and create tenants in multi-tenant mode, with owner assignment and tenant switching | High | done |
 
 ## Phase 2 — Metadata engine
 

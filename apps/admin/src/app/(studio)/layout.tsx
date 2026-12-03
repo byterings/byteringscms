@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import {
   Database,
+  Building2,
   FileText,
   Home,
   Image as ImageIcon,
@@ -120,6 +121,13 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
           </div>
           {hasTenant ? (
             <>
+              {session.tenancyMode === 'multi' && session.user.isPlatformAdmin ? (
+                <NavSection title="Platform">
+                  <NavLink href="/tenants" icon={Building2}>
+                    Tenants
+                  </NavLink>
+                </NavSection>
+              ) : null}
               <NavSection title="Content">
                 {contentEntities.map((entity) => (
                   <NavLink key={entity.id} href={`/content/${entity.key}`} icon={FileText}>

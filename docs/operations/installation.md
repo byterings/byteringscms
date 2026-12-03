@@ -37,6 +37,10 @@ administrator password fails validation, the installer asks for it again and
 continues setup. The generated project README has commands for starting,
 stopping, viewing logs, and rebuilding the CMS.
 
+After setup in multi-tenant mode, platform administrators can open **Tenants**
+in the Admin Studio sidebar and add organizations. The current administrator
+becomes the owner of each new tenant and is switched into it automatically.
+
 The server mode remains image-based and expects a public domain, DNS pointing
 to the host, and ports 80/443 open.
 
