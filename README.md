@@ -874,7 +874,11 @@ at `http://localhost:3000`. PostgreSQL and the CMS services run in Docker; no
 domain or repository clone is needed. The folder contains the editable
 `apps/`, `packages/`, `templates/`, and `plugins/` source. After editing code,
 run `docker compose --env-file .env -f docker-compose.source.yml up --build -d`
-from that folder to rebuild. Database and media data stay in named volumes.
+from that folder to rebuild. On installation, choose `single` tenant mode
+(default) for one organization or `multi` for multiple isolated organizations.
+If the administrator password does not meet the rules, the installer asks for
+it again. The generated project README covers first start, later start/stop,
+logs, and rebuilding. Database and media data stay in named volumes.
 
 For a server deployment with a public domain and ports 80/443 open, use
 `npx create-bytecontent@latest my-cms --mode server`; this mode runs the

@@ -4,16 +4,34 @@ This folder contains the editable ByteContent source for release `{{VERSION}}`.
 The API and Admin Studio are built from these files and run in Docker. PostgreSQL
 17 also runs in Docker, and persistent data is stored in named volumes.
 
-## Start
+## Create and start the project
+
+From the directory where you want the project folder, run:
+
+```bash
+npx create-bytecontent@latest my-cms
+```
+
+The installer asks whether this installation should use `single` or `multi`
+tenant mode. Choose `single` for one organization on this CMS instance; it is
+the default. Choose `multi` if this instance should host multiple isolated
+organizations. Confirm the build prompt to start Docker and apply migrations.
+The installer then asks for the first organization and administrator. If the
+administrator password is too short or otherwise invalid, it prompts again
+without restarting installation.
+
+When setup completes, open <http://localhost:3000> and sign in.
+
+## Start the project later
 
 Docker Engine with Compose v2 is required. From this folder:
 
 ```bash
-docker compose --env-file .env -f docker-compose.source.yml up --build -d
+docker compose --env-file .env -f docker-compose.source.yml up -d
 ```
 
-Open <http://localhost:3000> and sign in with the administrator created by the
-installer. The API applies database migrations when it starts.
+Open <http://localhost:3000>. The API applies pending database migrations when
+it starts.
 
 ## Edit the CMS
 

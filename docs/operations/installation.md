@@ -31,6 +31,12 @@ after editing source, run this from the generated folder:
 docker compose --env-file .env -f docker-compose.source.yml up --build -d
 ```
 
+During installation, select `single` tenant mode (the default) for one
+organization or `multi` for multiple isolated organizations. If the first
+administrator password fails validation, the installer asks for it again and
+continues setup. The generated project README has commands for starting,
+stopping, viewing logs, and rebuilding the CMS.
+
 The server mode remains image-based and expects a public domain, DNS pointing
 to the host, and ports 80/443 open.
 

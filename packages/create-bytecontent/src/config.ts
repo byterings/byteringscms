@@ -15,11 +15,14 @@ export function isValidDomain(value: string): boolean {
     .every((label) => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(label));
 }
 
+export type TenancyMode = 'single' | 'multi';
+
 export function makeEnvironment(
   version: string,
   mode: 'local' | 'server',
   projectName: string,
   domain?: string,
+  tenancyMode: TenancyMode = 'single',
 ): string {
   const values = {
     BYTECONTENT_VERSION: version,
@@ -29,7 +32,7 @@ export function makeEnvironment(
     POSTGRES_PASSWORD: makeSecret(),
     APP_DB_PASSWORD: makeSecret(),
     SETUP_TOKEN: makeSecret(),
-    TENANCY_MODE: 'single',
+    TENANCY_MODE: tenancyMode,
     COOKIE_SECURE: mode === 'server' ? 'true' : 'false',
     LOG_LEVEL: 'info',
     STORAGE_DRIVER: 'local',

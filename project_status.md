@@ -89,6 +89,14 @@ continues to use versioned prebuilt images. CI builds the source bundle and
 validates the new Compose configuration. This change is local until the next
 npm release; a real Docker build/start still requires a Docker-capable host.
 
+## Installer setup usability (2026-12-03)
+
+The installer now asks whether to use single-tenant or multi-tenant mode, with
+single as the default, and writes the selection into the generated environment.
+Administrator password validation errors are shown and the password prompt is
+repeated without restarting the installation. The generated source README now
+explains initial setup and routine start, stop, logs, and rebuild commands.
+
 ## v0.1.2 Node.js support release (2026-12-03)
 
 The published v0.1.1 installer rejected Node 25 before checking Docker. The

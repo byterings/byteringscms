@@ -7,8 +7,8 @@ import { spawn } from 'node:child_process';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseEnv } from 'node:util';
-import { setupRequestSchema } from '@byterings-dev/contracts';
-import { isValidDomain, makeEnvironment, supportsNodeMajor } from './config';
+import { setupRequestSchema, type SetupRequest } from '@byterings-dev/contracts';
+import { isValidDomain, makeEnvironment, supportsNodeMajor, type TenancyMode } from './config';
 
 type InstallMode = 'local' | 'server';
 type DeploymentMode = 'source-docker' | 'docker-local' | 'docker-server' | 'docker-compose';
@@ -95,6 +95,14 @@ async function askSecret(question: string): Promise<string> {
 
 async function confirm(question: string): Promise<boolean> {
   return /^(y|yes)$/i.test(await ask(`${question} [y/N]`));
+}
+
+async function askTenancyMode(): Promise<TenancyMode> {
+  for (;;) {
+    const value = (await ask('Tenant mode (single or multi)', 'single')).toLowerCase();
+    if (value === 'single' || value === 'multi') return value;
+    console.log('Choose "single" or "multi".');
+  }
 }
 
 async function commandWorks(command: string, args: string[]): Promise<boolean> {
@@ -251,18 +259,37 @@ async function setupOwner(baseUrl: string, setupToken: string | undefined): Prom
   const tenantSlug = await ask('Organization slug', slugify(tenantName));
   const name = await ask('Administrator name');
   const email = await ask('Administrator email');
-  const password = await askSecret('Administrator password (input hidden)');
-  const input = setupRequestSchema.safeParse({ tenantName, tenantSlug, name, email, password });
-  if (!input.success) {
+  const details = { tenantName, tenantSlug, name, email };
+  const detailsValidation = setupRequestSchema.omit({ password: true }).safeParse(details);
+  if (!detailsValidation.success) {
     throw new Error(
-      input.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('\n'),
+      detailsValidation.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+        .join('\n'),
     );
+  }
+  let input: SetupRequest;
+  for (;;) {
+    const password = await askSecret('Administrator password (input hidden)');
+    const result = setupRequestSchema.safeParse({ ...details, password });
+    if (result.success) {
+      input = result.data;
+      break;
+    }
+    const passwordIssues = result.error.issues.filter((issue) => issue.path[0] === 'password');
+    if (passwordIssues.length === 0) {
+      throw new Error(
+        result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('\n'),
+      );
+    }
+    for (const issue of passwordIssues) console.log(issue.message);
+    console.log('Please enter a valid administrator password.');
   }
   if (!setupToken) throw new Error('SETUP_TOKEN is missing from the installation env file.');
   const response = await fetch(new URL('/api/v1/setup', baseUrl), {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-setup-token': setupToken },
-    body: JSON.stringify(input.data),
+    body: JSON.stringify(input),
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
@@ -410,6 +437,7 @@ async function main(): Promise<void> {
       : undefined;
   if (options.mode === 'server' && (!domain || !isValidDomain(domain)))
     throw new Error('Enter a valid domain name without a scheme or path.');
+  const tenancyMode = await askTenancyMode();
 
   await mkdir(directory, { recursive: true });
   if (options.mode === 'local') await extractSourceProject(directory);
@@ -433,7 +461,7 @@ async function main(): Promise<void> {
   );
   await writeFile(
     join(directory, options.mode === 'local' ? '.env' : '.env.production'),
-    makeEnvironment(releaseInfo.platformVersion, options.mode, projectName, domain),
+    makeEnvironment(releaseInfo.platformVersion, options.mode, projectName, domain, tenancyMode),
     {
       encoding: 'utf8',
       flag: 'wx',
