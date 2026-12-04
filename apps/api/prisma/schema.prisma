@@ -52,11 +52,12 @@ model Tenant {
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  apiKeys     ApiKey[]
-  entities    Entity[]
-  invitations MembershipInvitation[]
-  customRoles CustomRole[]
+  memberships  Membership[]
+  apiKeys      ApiKey[]
+  entities     Entity[]
+  invitations  MembershipInvitation[]
+  customRoles  CustomRole[]
+  mediaFolders MediaFolder[]
 
   @@map("tenants")
 }
@@ -96,6 +97,7 @@ model Membership {
 
   @@unique([tenantId, userId])
   @@index([userId])
+  @@index([tenantId, customRoleId])
   @@map("memberships")
 }
 
@@ -398,15 +400,55 @@ model Media {
   width       Int?
   height      Int?
   alt         String?
+  folderId    String?   @map("folder_id") @db.Uuid
+  tags        String[]  @default([])
   checksum    String
   createdById String?   @map("created_by")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
+  folder   MediaFolder?   @relation(fields: [folderId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  variants MediaVariant[]
+
   @@unique([id, tenantId])
   @@index([tenantId, deletedAt, createdAt])
   @@map("media")
+}
+
+/// Tenant-owned organization container for media library assets.
+model MediaFolder {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  media  Media[]
+
+  @@unique([tenantId, name])
+  @@unique([id, tenantId])
+  @@map("media_folders")
+}
+
+/// Generated web-optimized image sizes; deleting the asset cascades metadata.
+model MediaVariant {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  mediaId    String   @map("media_id") @db.Uuid
+  width      Int
+  height     Int
+  size       Int
+  mimeType   String   @map("mime_type")
+  storageKey String   @unique @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  media Media @relation(fields: [mediaId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([mediaId, width])
+  @@index([tenantId, mediaId])
+  @@map("media_variants")
 }
 
 /// Templates installed on a tenant (ADR-009, ADR-026). Tenant-owned (RLS).

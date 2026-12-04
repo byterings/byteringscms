@@ -33,6 +33,16 @@ export const mediaSchema = z.object({
   width: z.number().int().nullable(),
   height: z.number().int().nullable(),
   alt: z.string().nullable(),
+  folderId: z.uuid().nullable(),
+  tags: z.array(z.string()),
+  variants: z.array(
+    z.object({
+      width: z.number().int(),
+      height: z.number().int(),
+      size: z.number().int(),
+      url: z.string(),
+    }),
+  ),
   url: z.string(),
   createdAt: z.string(),
 });
@@ -41,11 +51,28 @@ export type MediaItem = z.infer<typeof mediaSchema>;
 export const mediaListQuerySchema = pageQuerySchema.extend({
   kind: mediaKindSchema.optional(),
   search: z.string().trim().max(200).optional(),
+  folderId: z.union([z.uuid(), z.literal('unfiled')]).optional(),
+  tag: z.string().trim().min(1).max(40).optional(),
 });
 export type MediaListQuery = z.infer<typeof mediaListQuerySchema>;
 
 export const updateMediaRequestSchema = z.object({
   alt: z.string().trim().max(500).nullable().optional(),
   filename: z.string().trim().min(1).max(200).optional(),
+  folderId: z.uuid().nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 export type UpdateMediaRequest = z.infer<typeof updateMediaRequestSchema>;
+
+export const mediaFolderSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  mediaCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+});
+export type MediaFolder = z.infer<typeof mediaFolderSchema>;
+
+export const createMediaFolderSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+});
+export type CreateMediaFolder = z.infer<typeof createMediaFolderSchema>;

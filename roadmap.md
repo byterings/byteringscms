@@ -159,4 +159,4 @@ compatibility use `R-11xx` and `R-12xx`.
 | R-1304 | Member invitations and account recovery | Invite users by expiring single-use tokens and recover passwords without exposing account state | High | done |
 | R-1305 | Scheduled publishing and approvals | Schedule publication and add configurable review/approval transitions with audit events | Medium | done |
 | R-1306 | Custom roles and localization | Let owners define scoped role permissions and configure tenant locale/timezone conventions | Medium | done |
-| R-1307 | Media organization and variants | Add folders/tags, responsive variants and predictable cleanup for media references | Medium | in-progress |
+| R-1307 | Media organization and variants | Add folders/tags, responsive variants and predictable cleanup for media references | Medium | done |

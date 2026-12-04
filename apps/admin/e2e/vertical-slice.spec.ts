@@ -496,4 +496,41 @@ test.describe.serial('vertical slice', () => {
     });
     await api.dispose();
   });
+
+  test('media library supports folders and searchable tags', async ({ page }) => {
+    await uiSignIn(page, OWNER_A.email);
+    await page.goto('/media');
+    await page.getByLabel('New folder name').fill('E2E assets');
+    await page.getByRole('button', { name: 'Create folder' }).click();
+    await expect(page.getByRole('option', { name: 'E2E assets' })).toBeAttached();
+
+    await page.getByLabel('Upload files').setInputFiles({
+      name: 'e2e-pixel.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    const fileButton = page.getByRole('button').filter({ hasText: 'e2e-pixel.png' });
+    await expect(fileButton).toBeVisible();
+    await fileButton.click();
+    await page.getByLabel('Folder', { exact: true }).selectOption({ label: 'E2E assets' });
+    await page.getByLabel('Tags', { exact: true }).fill('campaign, e2e');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    await page.getByLabel('Filter by tag').fill('campaign');
+    await expect(fileButton).toBeVisible();
+    await fileButton.click();
+    page.once('dialog', (confirm) => confirm.accept());
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByLabel('Filter by tag').fill('');
+    await expect(page.getByRole('button').filter({ hasText: 'e2e-pixel.png' })).toHaveCount(0);
+    await page.getByLabel('Filter by folder').selectOption({ label: 'E2E assets' });
+    await expect(page.getByText('No files yet')).toBeVisible();
+    page.once('dialog', (confirm) => confirm.accept());
+    await page.getByRole('button', { name: 'Delete folder' }).click();
+    await expect(page.getByRole('option', { name: 'E2E assets' })).toHaveCount(0);
+  });
 });

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { imageDimensions, sniffMimeType } from '../src/media/file-sniffer';
 import { safeFilename } from '../src/media/media.service';
@@ -54,7 +55,7 @@ describe('media library', () => {
     app = await createTestApp({
       TENANCY_MODE: 'multi',
       STORAGE_LOCAL_DIR: await mkdtemp(join(tmpdir(), 'bytecontent-media-')),
-      MEDIA_MAX_BYTES: '4096',
+      MEDIA_MAX_BYTES: '100000',
     });
     const seeded = await seedTenant();
     tenantId = seeded.tenant.id;
@@ -100,6 +101,63 @@ describe('media library', () => {
     await owner.agent.get(`/api/v1/media/${media.id}`).expect(404);
   });
 
+  it('organizes media and serves generated responsive variants', async () => {
+    const folder = await owner.agent
+      .post('/api/v1/media/folders')
+      .set('x-csrf-token', owner.csrf)
+      .send({ name: 'Campaign images' })
+      .expect(201);
+    const wideImage = await sharp({
+      create: { width: 1600, height: 800, channels: 3, background: '#123456' },
+    })
+      .webp()
+      .toBuffer();
+    const media = (await upload(owner, wideImage, 'campaign.webp', 'image/webp').expect(201)).body
+      .data;
+    expect(media.variants.map((variant: { width: number }) => variant.width)).toEqual([
+      320, 640, 1280,
+    ]);
+
+    const resized = await owner.agent
+      .get(`/api/v1/media/${media.id}/variants/640/file`)
+      .buffer(true)
+      .expect(200);
+    expect(resized.headers['content-type']).toBe('image/webp');
+    expect((resized.body as Buffer).length).toBeGreaterThan(0);
+
+    await owner.agent
+      .patch(`/api/v1/media/${media.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .send({ folderId: folder.body.data.id, tags: ['Campaign', 'Summer'] })
+      .expect(200);
+    const filtered = await owner.agent
+      .get('/api/v1/media')
+      .query({ folderId: folder.body.data.id, tag: 'summer' })
+      .expect(200);
+    expect(filtered.body.data[0]).toMatchObject({
+      folderId: folder.body.data.id,
+      tags: ['campaign', 'summer'],
+    });
+    await owner.agent
+      .delete(`/api/v1/media/folders/${folder.body.data.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .expect(409);
+
+    await owner.agent
+      .patch(`/api/v1/media/${media.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .send({ folderId: null })
+      .expect(200);
+    await owner.agent
+      .delete(`/api/v1/media/folders/${folder.body.data.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .expect(204);
+    await owner.agent
+      .delete(`/api/v1/media/${media.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .expect(204);
+  });
+
   it('rejects disallowed types, spoofed content and oversized files', async () => {
     const svg = await upload(
       owner,
@@ -115,7 +173,7 @@ describe('media library', () => {
       'image/png',
     ).expect(415);
     expect(spoofed.body.error.code).toBe('MEDIA_CONTENT_MISMATCH');
-    await upload(owner, Buffer.concat([PNG, Buffer.alloc(5000)]), 'big.png', 'image/png').expect(
+    await upload(owner, Buffer.concat([PNG, Buffer.alloc(100_001)]), 'big.png', 'image/png').expect(
       413,
     );
     await owner.agent.post('/api/v1/media').set('x-csrf-token', owner.csrf).expect(422);
@@ -169,7 +227,22 @@ describe('media library', () => {
         .set('x-csrf-token', owner.csrf)
         .send({ data });
 
-    await post({ title: 'ok', cover: image.id, files: [pdf.id] }).expect(201);
+    const referencedRecord = (
+      await post({ title: 'ok', cover: image.id, files: [pdf.id] }).expect(201)
+    ).body.data;
+    await owner.agent
+      .delete(`/api/v1/media/${image.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .expect(409);
+    await owner.agent
+      .patch(`/api/v1/entities/gallery/records/${referencedRecord.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .send({ data: { cover: null, files: [] }, version: referencedRecord.version })
+      .expect(200);
+    await owner.agent
+      .delete(`/api/v1/media/${image.id}`)
+      .set('x-csrf-token', owner.csrf)
+      .expect(204);
     const wrongKind = await post({ cover: pdf.id }).expect(422);
     expect(wrongKind.body.error.details[0].message).toMatch(/image/);
     await post({ cover: '00000000-0000-4000-8000-000000000000' }).expect(422);

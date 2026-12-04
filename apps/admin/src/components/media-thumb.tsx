@@ -11,6 +11,11 @@ export function MediaThumb({ media, className }: { media: MediaItem; className?:
       // Served through the authenticated same-origin proxy; next/image is not needed.
       <img
         src={media.url}
+        srcSet={
+          media.variants.map((variant) => `${variant.url} ${variant.width}w`).join(', ') ||
+          undefined
+        }
+        sizes="(max-width: 640px) 50vw, 240px"
         alt={media.alt ?? media.filename}
         className={clsx('h-full w-full object-cover', className)}
         loading="lazy"

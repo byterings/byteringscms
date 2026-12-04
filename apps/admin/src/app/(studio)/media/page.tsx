@@ -1,6 +1,6 @@
 'use client';
 
-import type { MediaItem, MediaKind } from '@byterings-dev/contracts';
+import type { MediaFolder, MediaItem, MediaKind } from '@byterings-dev/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -18,7 +18,14 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
-import { ACCEPT_ATTR, formatBytes, mediaKeys, useMediaList, useUploadMedia } from '@/lib/media';
+import {
+  ACCEPT_ATTR,
+  formatBytes,
+  mediaKeys,
+  useMediaFolders,
+  useMediaList,
+  useUploadMedia,
+} from '@/lib/media';
 import { useSession } from '@/lib/session';
 
 function EditMediaDialog({ media, onClose }: { media: MediaItem; onClose: () => void }) {
@@ -26,9 +33,23 @@ function EditMediaDialog({ media, onClose }: { media: MediaItem; onClose: () => 
   const { can } = useSession();
   const [alt, setAlt] = useState(media.alt ?? '');
   const [filename, setFilename] = useState(media.filename);
+  const [folderId, setFolderId] = useState(media.folderId ?? '');
+  const [tags, setTags] = useState(media.tags.join(', '));
+  const folders = useMediaFolders();
   const save = useMutation({
     mutationFn: () =>
-      api.request(`/media/${media.id}`, { method: 'PATCH', body: { alt: alt || null, filename } }),
+      api.request(`/media/${media.id}`, {
+        method: 'PATCH',
+        body: {
+          alt: alt || null,
+          filename,
+          folderId: folderId || null,
+          tags: tags
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+        },
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: mediaKeys.all });
       onClose();
@@ -94,6 +115,35 @@ function EditMediaDialog({ media, onClose }: { media: MediaItem; onClose: () => 
               onChange={(e) => setAlt(e.target.value)}
             />
           </FormField>
+          <FormField label="Folder" htmlFor="m-folder">
+            <Select
+              id="m-folder"
+              value={folderId}
+              disabled={!writable}
+              onChange={(event) => setFolderId(event.target.value)}
+            >
+              <option value="">Unfiled</option>
+              {folders.data?.map((folder) => (
+                <option key={folder.id} value={folder.id}>
+                  {folder.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Tags" htmlFor="m-tags" hint="Separate tags with commas.">
+            <Input
+              id="m-tags"
+              value={tags}
+              disabled={!writable}
+              onChange={(event) => setTags(event.target.value)}
+            />
+          </FormField>
+          {media.variants.length ? (
+            <div className="text-xs text-slate-600">
+              Responsive variants:{' '}
+              {media.variants.map((variant) => `${variant.width}px`).join(', ')}
+            </div>
+          ) : null}
           <a
             href={media.url}
             target="_blank"
@@ -128,6 +178,9 @@ export default function MediaPage() {
   const [page, setPage] = useState(1);
   const [kind, setKind] = useState<MediaKind | ''>('');
   const [search, setSearch] = useState('');
+  const [folderId, setFolderId] = useState('');
+  const [tag, setTag] = useState('');
+  const [newFolder, setNewFolder] = useState('');
   const [editing, setEditing] = useState<MediaItem | null>(null);
   const [dragging, setDragging] = useState(false);
   const list = useMediaList({
@@ -135,6 +188,28 @@ export default function MediaPage() {
     pageSize: 30,
     kind: kind || undefined,
     search: search || undefined,
+    folderId: folderId || undefined,
+    tag: tag || undefined,
+  });
+  const folders = useMediaFolders();
+  const queryClient = useQueryClient();
+  const createFolder = useMutation({
+    mutationFn: () =>
+      api.request<{ data: MediaFolder }>('/media/folders', {
+        method: 'POST',
+        body: { name: newFolder },
+      }),
+    onSuccess: async () => {
+      setNewFolder('');
+      await queryClient.invalidateQueries({ queryKey: mediaKeys.folders });
+    },
+  });
+  const removeFolder = useMutation({
+    mutationFn: (id: string) => api.request(`/media/folders/${id}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      setFolderId('');
+      await queryClient.invalidateQueries({ queryKey: mediaKeys.folders });
+    },
   });
   const upload = useUploadMedia();
   const input = useRef<HTMLInputElement>(null);
@@ -190,6 +265,11 @@ export default function MediaPage() {
           <Alert>{errorMessage(upload.error)}</Alert>
         </div>
       ) : null}
+      {createFolder.isError || removeFolder.isError ? (
+        <div className="mb-4">
+          <Alert>{errorMessage(createFolder.error ?? removeFolder.error)}</Alert>
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-wrap gap-3">
         <Input
           aria-label="Search media"
@@ -216,7 +296,72 @@ export default function MediaPage() {
           <option value="audio">Audio</option>
           <option value="document">Documents</option>
         </Select>
+        <Select
+          aria-label="Filter by folder"
+          className="w-44"
+          value={folderId}
+          onChange={(event) => {
+            setFolderId(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All folders</option>
+          <option value="unfiled">Unfiled</option>
+          {folders.data?.map((folder) => (
+            <option key={folder.id} value={folder.id}>
+              {folder.name}
+            </option>
+          ))}
+        </Select>
+        <Input
+          aria-label="Filter by tag"
+          placeholder="Tag…"
+          className="max-w-40"
+          value={tag}
+          onChange={(event) => {
+            setTag(event.target.value);
+            setPage(1);
+          }}
+        />
       </div>
+      {can('media:write') ? (
+        <form
+          className="mb-4 flex max-w-md gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createFolder.mutate();
+          }}
+        >
+          <Input
+            aria-label="New folder name"
+            placeholder="New folder name"
+            value={newFolder}
+            onChange={(event) => setNewFolder(event.target.value)}
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={!newFolder.trim()}
+            loading={createFolder.isPending}
+          >
+            Create folder
+          </Button>
+          {folderId &&
+          folderId !== 'unfiled' &&
+          folders.data?.some((folder) => folder.id === folderId && folder.mediaCount === 0) ? (
+            <Button
+              type="button"
+              variant="danger"
+              loading={removeFolder.isPending}
+              onClick={() =>
+                window.confirm('Delete this empty folder?') && removeFolder.mutate(folderId)
+              }
+            >
+              Delete folder
+            </Button>
+          ) : null}
+        </form>
+      ) : null}
       {list.isLoading ? (
         <Loading />
       ) : list.isError ? (

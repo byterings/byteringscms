@@ -1,6 +1,6 @@
 'use client';
 
-import type { MediaItem, MediaKind, PageMeta } from '@byterings-dev/contracts';
+import type { MediaFolder, MediaItem, MediaKind, PageMeta } from '@byterings-dev/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api-client';
 
@@ -8,6 +8,7 @@ export const mediaKeys = {
   all: ['media'] as const,
   list: (params: object) => ['media', 'list', params] as const,
   byIds: (ids: string[]) => ['media', 'ids', ids] as const,
+  folders: ['media', 'folders'] as const,
 };
 
 export function formatBytes(bytes: number): string {
@@ -28,6 +29,8 @@ export function useMediaList(params: {
   pageSize: number;
   kind?: MediaKind;
   search?: string;
+  folderId?: string;
+  tag?: string;
 }) {
   return useQuery({
     queryKey: mediaKeys.list(params),
@@ -38,9 +41,18 @@ export function useMediaList(params: {
           pageSize: params.pageSize,
           kind: params.kind,
           search: params.search,
+          folderId: params.folderId,
+          tag: params.tag,
         },
       }),
     placeholderData: (previous) => previous,
+  });
+}
+
+export function useMediaFolders() {
+  return useQuery({
+    queryKey: mediaKeys.folders,
+    queryFn: async () => (await api.request<{ data: MediaFolder[] }>('/media/folders')).data,
   });
 }
 

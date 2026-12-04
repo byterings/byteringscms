@@ -70,7 +70,7 @@ docs/decisions      ADRs
 | metadata | Entities, fields, field-type registry, versions (ADR-020) |
 | records | Generic record CRUD, validation, querying, typed rich-text block values, published snapshots, revision restore, approvals, and scheduled publishing (ADR-015/019/021/030/031/032/034) |
 | relations | Record links and expansion (ADR-022) |
-| media | Storage drivers and uploads (ADR-023) |
+| media | Storage drivers, tenant folders/tags, image variants, reference-safe cleanup (ADR-023/036) |
 | public-api | Anonymous reads of published snapshots for public content (ADR-025, ADR-030) |
 | templates | Template install/upgrade (ADR-026) |
 | plugins | Trusted plugin hooks |

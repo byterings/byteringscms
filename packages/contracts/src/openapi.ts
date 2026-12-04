@@ -37,7 +37,12 @@ import {
   updateFieldRequestSchema,
   type FieldDefinition,
 } from './fields';
-import { mediaSchema, updateMediaRequestSchema } from './media';
+import {
+  createMediaFolderSchema,
+  mediaFolderSchema,
+  mediaSchema,
+  updateMediaRequestSchema,
+} from './media';
 import {
   addMemberRequestSchema,
   createMemberInvitationSchema,
@@ -931,8 +936,39 @@ export const API_OPERATIONS: OperationSpec[] = [
       ...pageParams,
       { name: 'kind', schema: { type: 'string', enum: ['image', 'video', 'audio', 'document'] } },
       { name: 'search', schema: { type: 'string' } },
+      { name: 'folderId', schema: { type: 'string' } },
+      { name: 'tag', schema: { type: 'string' } },
     ],
     response: page(mediaSchema),
+  },
+  {
+    method: 'get',
+    path: '/media/folders',
+    tag: 'Media',
+    summary: 'List media folders',
+    auth: 'any',
+    permission: 'media:read',
+    response: data(z.array(mediaFolderSchema)),
+  },
+  {
+    method: 'post',
+    path: '/media/folders',
+    tag: 'Media',
+    summary: 'Create a media folder',
+    auth: 'any',
+    permission: 'media:write',
+    body: createMediaFolderSchema,
+    response: data(mediaFolderSchema),
+    status: 201,
+  },
+  {
+    method: 'delete',
+    path: '/media/folders/{id}',
+    tag: 'Media',
+    summary: 'Delete an empty media folder',
+    auth: 'any',
+    permission: 'media:write',
+    status: 204,
   },
   {
     method: 'get',
@@ -951,6 +987,15 @@ export const API_OPERATIONS: OperationSpec[] = [
     auth: 'any',
     permission: 'media:read',
     contentType: 'application/octet-stream',
+  },
+  {
+    method: 'get',
+    path: '/media/{id}/variants/{width}/file',
+    tag: 'Media',
+    summary: 'Download an optimized image variant',
+    auth: 'any',
+    permission: 'media:read',
+    contentType: 'image/webp',
   },
   {
     method: 'patch',

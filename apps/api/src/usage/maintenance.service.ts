@@ -67,10 +67,15 @@ export class MaintenanceService {
     const media = await this.db.system((tx) =>
       tx.media.findMany({
         where: { deletedAt: { lt: trashCutoff } },
-        select: { id: true, storageKey: true },
+        select: { id: true, storageKey: true, variants: { select: { storageKey: true } } },
       }),
     );
     for (const item of media) {
+      for (const variant of item.variants) {
+        await this.storage.delete(variant.storageKey).catch((error: unknown) => {
+          this.logger.warn(`Could not delete ${variant.storageKey}: ${(error as Error).message}`);
+        });
+      }
       await this.storage.delete(item.storageKey).catch((error: unknown) => {
         this.logger.warn(`Could not delete ${item.storageKey}: ${(error as Error).message}`);
       });

@@ -547,6 +547,9 @@ each user can switch their own Admin Studio between light and dark mode.
 Owners can also define tenant-scoped custom roles that add permissions to a
 viewer, editor, or admin baseline, and set the tenant locale and IANA time zone
 used by Admin Studio date and number formatting.
+The media library supports tenant folders, tags, and WebP image variants while
+preserving originals. Deleting an asset that a record still references is
+blocked until the record reference is removed.
 
 ### 8.2 Customer frontends
 

@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -16,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  createMediaFolderSchema,
   mediaListQuerySchema,
   updateMediaRequestSchema,
   type MediaListQuery,
@@ -57,6 +59,28 @@ export class MediaController {
     };
   }
 
+  @Get('folders')
+  @RequirePermissions('media:read')
+  async folders(@Ctx() ctx: RequestContext) {
+    return { data: await this.media.listFolders(requireTenant(ctx)) };
+  }
+
+  @Post('folders')
+  @RequirePermissions('media:write')
+  async createFolder(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodValidationPipe(createMediaFolderSchema)) body: { name: string },
+  ) {
+    return { data: await this.media.createFolder(requireTenant(ctx), body.name) };
+  }
+
+  @Delete('folders/:id')
+  @RequirePermissions('media:write')
+  @HttpCode(204)
+  async removeFolder(@Ctx() ctx: RequestContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.media.removeFolder(requireTenant(ctx), id);
+  }
+
   @Get()
   @RequirePermissions('media:read')
   list(
@@ -86,6 +110,24 @@ export class MediaController {
       type: media.mimeType,
       length: media.size,
       disposition: contentDisposition(media.filename),
+    });
+  }
+
+  @Get(':id/variants/:width/file')
+  @RequirePermissions('media:read')
+  async variant(
+    @Ctx() ctx: RequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('width', ParseIntPipe) width: number,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { variant, stream } = await this.media.openVariant(requireTenant(ctx), id, width);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    return new StreamableFile(stream, {
+      type: variant.mimeType,
+      length: variant.size,
+      disposition: 'inline',
     });
   }
 

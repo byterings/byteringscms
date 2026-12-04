@@ -25,12 +25,16 @@ export class UsageService {
   usage(ctx: TenantContext): Promise<TenantUsage> {
     return this.db.run(ctx.tenantId, async (tx) => {
       const tenantId = ctx.tenantId;
-      const [records, entities, media, members, apiKeys] = await Promise.all([
+      const [records, entities, media, variants, members, apiKeys] = await Promise.all([
         tx.record.count({ where: { tenantId, deletedAt: null } }),
         tx.entity.count({ where: { tenantId } }),
         tx.media.aggregate({
           where: { tenantId, deletedAt: null },
           _count: true,
+          _sum: { size: true },
+        }),
+        tx.mediaVariant.aggregate({
+          where: { tenantId, media: { deletedAt: null } },
           _sum: { size: true },
         }),
         tx.membership.count({ where: { tenantId } }),
@@ -39,7 +43,7 @@ export class UsageService {
       return {
         records,
         entities,
-        media: { files: media._count, bytes: media._sum.size ?? 0 },
+        media: { files: media._count, bytes: (media._sum.size ?? 0) + (variants._sum.size ?? 0) },
         members,
         apiKeys,
         limits: {
@@ -66,10 +70,17 @@ export class UsageService {
   async assertMediaQuota(tenantId: string, additionalBytes: number): Promise<void> {
     const max = this.env.TENANT_MAX_MEDIA_BYTES;
     if (!max) return;
-    const used = await this.db.run(tenantId, (tx) =>
-      tx.media.aggregate({ where: { tenantId, deletedAt: null }, _sum: { size: true } }),
-    );
-    if ((used._sum.size ?? 0) + additionalBytes > max) {
+    const used = await this.db.run(tenantId, async (tx) => {
+      const [media, variants] = await Promise.all([
+        tx.media.aggregate({ where: { tenantId, deletedAt: null }, _sum: { size: true } }),
+        tx.mediaVariant.aggregate({
+          where: { tenantId, media: { deletedAt: null } },
+          _sum: { size: true },
+        }),
+      ]);
+      return (media._sum.size ?? 0) + (variants._sum.size ?? 0);
+    });
+    if (used + additionalBytes > max) {
       throw new AppError(
         'QUOTA_EXCEEDED',
         'This workspace has reached its media storage limit',
