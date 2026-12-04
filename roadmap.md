@@ -46,6 +46,7 @@ compatibility use `R-11xx` and `R-12xx`.
 | R-106 | Bootstrap | Installation setup command creating the first tenant and owner; tenant switch | High | done |
 | R-107 | Tenant isolation suite | Two-tenant integration tests for every tenant-owned resource | High | done |
 | R-108 | Platform tenant administration | Platform admins can list and create tenants in multi-tenant mode, with owner assignment and tenant switching | High | done |
+| R-109 | Owner tenant administration and branding | Tenant-scoped admin permissions, owner-verified member access transfer and schema distribution, and per-tenant Admin Studio branding with user light/dark preference | High | done |
 
 ## Phase 2 — Metadata engine
 

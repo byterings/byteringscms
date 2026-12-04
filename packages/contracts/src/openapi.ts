@@ -49,10 +49,17 @@ import { type Permission } from './permissions';
 import { createRecordRequestSchema, recordSchema, updateRecordRequestSchema } from './records';
 import {
   createTenantRequestSchema,
+  tenantThemeSchema,
   tenantSchema,
+  moveMemberRequestSchema,
   updateTenantRequestSchema,
   updateTenantStatusRequestSchema,
 } from './tenants';
+import {
+  applyTenantConfigDistributionSchema,
+  distributeTenantConfigSchema,
+  importTenantMembersSchema,
+} from './tenant-admin';
 
 type JsonSchema = Record<string, unknown>;
 type HttpMethod = 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -252,6 +259,69 @@ export const API_OPERATIONS: OperationSpec[] = [
     permission: 'tenant:manage',
     body: updateTenantRequestSchema,
     response: data(tenantSchema),
+  },
+  {
+    method: 'get',
+    path: '/tenant/theme',
+    tag: 'Tenant',
+    summary: 'Get the current tenant admin theme',
+    auth: 'any',
+    permission: 'metadata:read',
+    response: data(tenantThemeSchema),
+  },
+  {
+    method: 'patch',
+    path: '/tenant/theme',
+    tag: 'Tenant',
+    summary: 'Update the current tenant admin theme',
+    auth: 'any',
+    permission: 'tenant:manage',
+    body: tenantThemeSchema,
+    response: data(tenantThemeSchema),
+  },
+  {
+    method: 'get',
+    path: '/tenant/owned',
+    tag: 'Tenant',
+    summary: 'List active tenants owned by the current user',
+    auth: 'any',
+    permission: 'tenant:manage',
+    response: data(z.array(tenantSchema)),
+  },
+  {
+    method: 'post',
+    path: '/tenant/members/{id}/move',
+    tag: 'Tenant',
+    summary: 'Grant a member access to another owned tenant and optionally remove source access',
+    auth: 'any',
+    permission: 'tenant:manage',
+    body: moveMemberRequestSchema,
+    response: data(z.object({ targetTenantId: z.uuid(), sourceMembershipRemoved: z.boolean() })),
+    status: 201,
+  },
+  {
+    method: 'post',
+    path: '/tenant/access/import',
+    tag: 'Tenant',
+    summary: 'Copy selected member access to owned tenants',
+    auth: 'any',
+    permission: 'tenant:manage',
+    body: importTenantMembersSchema,
+    response: data(
+      z.object({
+        targets: z.array(
+          z.object({
+            tenantId: z.uuid(),
+            tenantName: z.string(),
+            imported: z.number(),
+            skipped: z.number(),
+          }),
+        ),
+        imported: z.number(),
+        skipped: z.number(),
+      }),
+    ),
+    status: 201,
   },
   {
     method: 'get',
@@ -509,6 +579,32 @@ export const API_OPERATIONS: OperationSpec[] = [
     permission: 'metadata:write',
     body: configApplyRequestSchema,
     response: data(configPlanSchema),
+  },
+  {
+    method: 'post',
+    path: '/admin/config/distribute/preview',
+    tag: 'Config',
+    summary: 'Preview metadata changes across owned destination tenants',
+    auth: 'any',
+    permission: 'tenant:manage',
+    body: distributeTenantConfigSchema,
+    response: data(
+      z.array(z.object({ tenantId: z.uuid(), tenantName: z.string(), plan: configPlanSchema })),
+    ),
+    status: 200,
+  },
+  {
+    method: 'post',
+    path: '/admin/config/distribute/apply',
+    tag: 'Config',
+    summary: 'Apply metadata changes across owned destination tenants',
+    auth: 'any',
+    permission: 'tenant:manage',
+    body: applyTenantConfigDistributionSchema,
+    response: data(
+      z.array(z.object({ tenantId: z.uuid(), tenantName: z.string(), plan: configPlanSchema })),
+    ),
+    status: 200,
   },
 
   // Records

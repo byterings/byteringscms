@@ -1,8 +1,8 @@
 'use client';
 
-import { ROLES, type Member, type Role } from '@byterings-dev/contracts';
+import { ROLES, type Member, type Role, type Tenant } from '@byterings-dev/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   Alert,
@@ -21,6 +21,95 @@ import { api } from '@/lib/api-client';
 import { errorMessage, fieldErrors } from '@/lib/errors';
 import { keys } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+
+function MoveMemberDialog({
+  member,
+  currentTenantId,
+  onClose,
+}: {
+  member: Member;
+  currentTenantId: string;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [targetTenantId, setTargetTenantId] = useState('');
+  const [removeFromSource, setRemoveFromSource] = useState(false);
+  const owned = useQuery({
+    queryKey: ['owned-tenants'],
+    queryFn: async () => (await api.request<{ data: Tenant[] }>('/tenant/owned')).data,
+  });
+  const targets = (owned.data ?? []).filter((tenant) => tenant.id !== currentTenantId);
+  const mutation = useMutation({
+    mutationFn: () =>
+      api.request(`/tenant/members/${member.id}/move`, {
+        method: 'POST',
+        body: { targetTenantId, removeFromSource },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.members });
+      await queryClient.invalidateQueries({ queryKey: ['session'] });
+      onClose();
+    },
+  });
+
+  return (
+    <Dialog open onClose={onClose} title={`Manage ${member.email} access`}>
+      {owned.isLoading ? (
+        <Loading />
+      ) : owned.isError ? (
+        <Alert>{errorMessage(owned.error)}</Alert>
+      ) : targets.length === 0 ? (
+        <Alert tone="info">You need to own another active tenant before moving access.</Alert>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            mutation.mutate();
+          }}
+        >
+          {mutation.isError ? <Alert>{errorMessage(mutation.error)}</Alert> : null}
+          <FormField label="Destination tenant" htmlFor="move-member-target" required>
+            <Select
+              id="move-member-target"
+              required
+              value={targetTenantId}
+              onChange={(event) => setTargetTenantId(event.target.value)}
+            >
+              <option value="">Choose a tenant</option>
+              {targets.map((tenant) => (
+                <option key={tenant.id} value={tenant.id}>
+                  {tenant.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={removeFromSource}
+              onChange={(event) => setRemoveFromSource(event.target.checked)}
+              className="mt-0.5"
+            />
+            Remove access from the current tenant after adding the destination access.
+          </label>
+          <p className="text-xs text-slate-500">
+            The member keeps the same role in the destination tenant. If access is removed here,
+            existing records and ownership data stay in the source tenant.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={mutation.isPending} disabled={!targetTenantId}>
+              Apply access change
+            </Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
 
 function AddMemberDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -99,8 +188,9 @@ function AddMemberDialog({ onClose }: { onClose: () => void }) {
 
 export default function MembersPage() {
   const queryClient = useQueryClient();
-  const { session } = useSession();
+  const { session, can } = useSession();
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState<Member | null>(null);
   const [error, setError] = useState<string | null>(null);
   const members = useQuery({
     queryKey: keys.members,
@@ -122,7 +212,7 @@ export default function MembersPage() {
     <>
       <PageHeader
         title="Members"
-        description="People with access to this workspace."
+        description="Roles apply only to this tenant. Admins can manage its content and members; only owners can grant owner access or change tenant settings."
         actions={
           <Button onClick={() => setAdding(true)}>
             <Plus className="h-4 w-4" /> Add member
@@ -145,6 +235,7 @@ export default function MembersPage() {
               <Th>Name</Th>
               <Th>Email</Th>
               <Th>Role</Th>
+              <Th>Tenant access</Th>
               <Th className="text-right">Actions</Th>
             </tr>
           </thead>
@@ -171,6 +262,13 @@ export default function MembersPage() {
                     ))}
                   </Select>
                 </Td>
+                <Td>
+                  {can('tenant:manage') && m.userId !== session?.user.id ? (
+                    <Button variant="secondary" size="sm" onClick={() => setMoving(m)}>
+                      <ArrowRightLeft className="h-3.5 w-3.5" /> Manage
+                    </Button>
+                  ) : null}
+                </Td>
                 <Td className="text-right">
                   {m.userId !== session?.user.id ? (
                     <Button
@@ -194,6 +292,13 @@ export default function MembersPage() {
         </Table>
       )}
       {adding ? <AddMemberDialog onClose={() => setAdding(false)} /> : null}
+      {moving && session?.activeTenant ? (
+        <MoveMemberDialog
+          member={moving}
+          currentTenantId={session.activeTenant.id}
+          onClose={() => setMoving(null)}
+        />
+      ) : null}
     </>
   );
 }

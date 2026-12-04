@@ -10,8 +10,11 @@ import {
   KeyRound,
   LayoutTemplate,
   LogOut,
+  Moon,
+  Palette,
   ScrollText,
   Settings,
+  Sun,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -21,6 +24,7 @@ import { LogoMark } from '@/components/logo';
 import { Loading, Select } from '@/components/ui';
 import { useEntities } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { useTheme } from '@/lib/theme';
 
 function NavLink({
   href,
@@ -61,6 +65,7 @@ function NavSection({ title, children }: { title: string; children: ReactNode })
 export default function StudioLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { session, loading, logout, switchTenant, can } = useSession();
+  const { mode, toggleMode } = useTheme();
   const hasTenant = !!session?.activeTenant;
   const entities = useEntities(hasTenant && can('metadata:read'));
 
@@ -169,6 +174,16 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                     Audit log
                   </NavLink>
                 ) : null}
+                {can('tenant:manage') ? (
+                  <NavLink href="/settings/tenants" icon={Building2}>
+                    Tenant administration
+                  </NavLink>
+                ) : null}
+                {can('tenant:manage') ? (
+                  <NavLink href="/settings/theme" icon={Palette}>
+                    Admin theme
+                  </NavLink>
+                ) : null}
                 <NavLink href="/settings/account" icon={Settings}>
                   Account
                 </NavLink>
@@ -192,7 +207,21 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-8 py-6">{children}</main>
+      <main className="min-w-0 flex-1 px-8 py-6">
+        <div className="mb-4 flex justify-end">
+          <button
+            type="button"
+            onClick={toggleMode}
+            aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
+            title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
+            className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+          >
+            {mode === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            {mode === 'light' ? 'Dark mode' : 'Light mode'}
+          </button>
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

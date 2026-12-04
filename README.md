@@ -497,6 +497,13 @@ Build it as a client of the same public/internal API contracts available
 to other clients. Do not put business rules exclusively in React
 components.
 
+In the current Admin Studio, tenant roles are scoped to the active tenant.
+Tenant admins manage that tenant's content and members; owners also manage
+tenant settings. Owners can grant or move a member's access between tenants
+they own, copy selected member access with its role, and preview schema changes
+before distributing entities and fields to those tenants. Tenant owners can choose the shared admin brand color, and
+each user can switch their own Admin Studio between light and dark mode.
+
 ### 8.2 Customer frontends
 
 Customers must be free to use: - Next.js / React - Vue / Nuxt - Astro -

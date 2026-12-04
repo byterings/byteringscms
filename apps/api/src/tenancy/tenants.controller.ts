@@ -1,6 +1,9 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import {
   createTenantRequestSchema,
+  importTenantMembersSchema,
+  moveMemberRequestSchema,
+  tenantThemeSchema,
   updateTenantRequestSchema,
   updateTenantStatusRequestSchema,
   type CreateTenantRequest,
@@ -30,6 +33,48 @@ export class CurrentTenantController {
     @Body(new ZodValidationPipe(updateTenantRequestSchema)) body: UpdateTenantRequest,
   ) {
     return { data: await this.tenants.rename(requireTenant(ctx), body.name) };
+  }
+
+  @Get('theme')
+  @RequirePermissions('metadata:read')
+  async getTheme(@Ctx() ctx: RequestContext) {
+    return { data: await this.tenants.theme(requireTenant(ctx)) };
+  }
+
+  @Patch('theme')
+  @RequirePermissions('tenant:manage')
+  async updateTheme(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodValidationPipe(tenantThemeSchema)) body: z.infer<typeof tenantThemeSchema>,
+  ) {
+    return { data: await this.tenants.updateTheme(requireTenant(ctx), body.themeColor) };
+  }
+
+  @Get('owned')
+  @RequirePermissions('tenant:manage')
+  async owned(@Ctx() ctx: RequestContext) {
+    return { data: await this.tenants.ownedTenants(requireTenant(ctx)) };
+  }
+
+  @Post('members/:id/move')
+  @RequirePermissions('tenant:manage')
+  async moveMember(
+    @Ctx() ctx: RequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(moveMemberRequestSchema))
+    body: z.infer<typeof moveMemberRequestSchema>,
+  ) {
+    return { data: await this.tenants.moveMember(requireTenant(ctx), id, body) };
+  }
+
+  @Post('access/import')
+  @RequirePermissions('tenant:manage')
+  async importMembers(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodValidationPipe(importTenantMembersSchema))
+    body: z.infer<typeof importTenantMembersSchema>,
+  ) {
+    return { data: await this.tenants.importMembers(requireTenant(ctx), body) };
   }
 }
 

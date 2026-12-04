@@ -91,6 +91,11 @@ docs/decisions      ADRs
 - Client-supplied tenant IDs are never trusted.
 - Every tenant-owned table carries `tenant_id`; queries are scoped in code
   and by PostgreSQL row-level security policies.
+- Built-in `admin` membership grants full content and member management only
+  inside that tenant. Tenant owners alone manage tenant settings and
+  cross-tenant actions; a cross-tenant action verifies ownership of every
+  source and destination tenant. Per-tenant Admin Studio brand colors are
+  stored with the tenant; light/dark mode is a per-user browser preference.
 
 ## Integrations
 

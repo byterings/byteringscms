@@ -14,6 +14,7 @@ export const keys = {
   apiKeys: ['api-keys'] as const,
   audit: ['audit'] as const,
   tenant: ['tenant'] as const,
+  tenantTheme: (tenantId: string) => ['tenant-theme', tenantId] as const,
 };
 
 export function useSetupStatus() {

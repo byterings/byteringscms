@@ -24,6 +24,7 @@ export const tenantSchema = z.object({
   id: z.uuid(),
   slug: z.string(),
   name: z.string(),
+  themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   status: tenantStatusSchema,
   createdAt: z.string(),
 });
@@ -33,6 +34,17 @@ export const updateTenantRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
 });
 export type UpdateTenantRequest = z.infer<typeof updateTenantRequestSchema>;
+
+export const tenantThemeSchema = z.object({
+  themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a valid six-digit hex color'),
+});
+export type TenantTheme = z.infer<typeof tenantThemeSchema>;
+
+export const moveMemberRequestSchema = z.object({
+  targetTenantId: z.uuid(),
+  removeFromSource: z.boolean(),
+});
+export type MoveMemberRequest = z.infer<typeof moveMemberRequestSchema>;
 
 export const createTenantRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),

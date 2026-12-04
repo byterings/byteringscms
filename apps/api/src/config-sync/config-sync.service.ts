@@ -6,6 +6,7 @@ import {
   type ConfigEntity,
   type ConfigField,
   type ConfigPlan,
+  type DistributeTenantConfig,
   type EntityDefinition,
   type FieldDefinition,
   type FieldType,
@@ -87,6 +88,81 @@ export class ConfigSyncService {
         metadata: { changes: plan.changes.length, destructive: plan.destructive },
       });
       return plan;
+    });
+  }
+
+  async previewDistribution(
+    ctx: TenantContext,
+    request: DistributeTenantConfig,
+  ): Promise<Array<{ tenantId: string; tenantName: string; plan: ConfigPlan }>> {
+    return this.withOwnedTargets(ctx, request.targetTenantIds, async (tx, tenants) => {
+      const result = [];
+      for (const tenant of tenants) {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.id}, true)`;
+        const targetCtx = { ...ctx, tenantId: tenant.id, role: 'owner' as const };
+        result.push({
+          tenantId: tenant.id,
+          tenantName: tenant.name,
+          plan: await this.planInTx(tx, targetCtx, request.document, false),
+        });
+      }
+      return result;
+    });
+  }
+
+  async applyDistribution(
+    ctx: TenantContext,
+    request: DistributeTenantConfig,
+  ): Promise<Array<{ tenantId: string; tenantName: string; plan: ConfigPlan }>> {
+    return this.withOwnedTargets(ctx, request.targetTenantIds, async (tx, tenants) => {
+      const result = [];
+      for (const tenant of tenants) {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.id}, true)`;
+        const targetCtx = { ...ctx, tenantId: tenant.id, role: 'owner' as const };
+        const plan = await this.applyInTx(tx, targetCtx, request.document);
+        await this.audit.record(tx, targetCtx, {
+          action: 'config.distributed',
+          targetType: 'config',
+          metadata: { sourceTenantId: ctx.tenantId, changes: plan.changes.length },
+        });
+        result.push({ tenantId: tenant.id, tenantName: tenant.name, plan });
+      }
+      return result;
+    });
+  }
+
+  private async withOwnedTargets<T>(
+    ctx: TenantContext,
+    targetIds: string[],
+    operation: (tx: Tx, tenants: Array<{ id: string; name: string }>) => Promise<T>,
+  ): Promise<T> {
+    if (ctx.actor.type !== 'user' || ctx.role !== 'owner') {
+      throw AppError.forbidden('Only tenant owners can distribute configuration');
+    }
+    const userId = ctx.actor.userId;
+    if (new Set(targetIds).size !== targetIds.length || targetIds.includes(ctx.tenantId)) {
+      throw AppError.badRequest(
+        'INVALID_TENANT_TARGETS',
+        'Choose unique destination tenants other than the current tenant',
+      );
+    }
+    return this.db.system(async (tx) => {
+      const memberships = await tx.membership.findMany({
+        where: {
+          userId,
+          role: 'owner',
+          tenantId: { in: targetIds },
+          tenant: { status: 'active' },
+        },
+        select: { tenant: { select: { id: true, name: true } } },
+      });
+      if (memberships.length !== targetIds.length) {
+        throw AppError.forbidden('You must own every active destination tenant');
+      }
+      const tenants = targetIds.map(
+        (id) => memberships.find((row) => row.tenant.id === id)!.tenant,
+      );
+      return operation(tx, tenants);
     });
   }
 

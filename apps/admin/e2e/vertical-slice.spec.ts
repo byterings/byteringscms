@@ -364,4 +364,41 @@ test.describe.serial('vertical slice', () => {
     expect(record.data.publishedAt).not.toBeNull();
     await api.dispose();
   });
+
+  test('owner can set the tenant brand color and toggle a persistent dark theme', async ({
+    page,
+  }) => {
+    await uiSignIn(page, OWNER_A.email);
+    await page.getByRole('link', { name: 'Admin theme' }).click();
+    const color = page.getByLabel('Brand color');
+    await expect(color).toHaveValue('#5b3df0');
+    await color.fill('#123456');
+    await page.getByRole('button', { name: 'Save theme color' }).click();
+    await expect(
+      page.getByText('The Admin Studio color has been updated for this tenant.'),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator('html')
+          .evaluate((element) =>
+            getComputedStyle(element).getPropertyValue('--color-brand-600').trim(),
+          ),
+      )
+      .toBe('#123456');
+
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Switch to light mode' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    await page.getByRole('link', { name: 'Admin theme' }).click();
+    await page.getByLabel('Brand color').fill('#5b3df0');
+    await page.getByRole('button', { name: 'Save theme color' }).click();
+    await expect(
+      page.getByText('The Admin Studio color has been updated for this tenant.'),
+    ).toBeVisible();
+  });
 });

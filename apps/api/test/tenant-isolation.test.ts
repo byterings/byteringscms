@@ -14,7 +14,7 @@ import {
   type LoggedIn,
   type SeededTenant,
 } from './auth-helpers';
-import { closeFixtureDb, uniq } from './fixtures';
+import { addMembership, closeFixtureDb, createTenant, uniq } from './fixtures';
 import { createTestApp } from './helpers';
 
 describe('tenant isolation', () => {
@@ -61,6 +61,133 @@ describe('tenant isolation', () => {
         .expect(404);
       const after = await ownerB.agent.get('/api/v1/admin/members').expect(200);
       expect(after.body.data[0]).toMatchObject({ id: bMembershipId, role: 'owner' });
+    });
+
+    it('lets an owner grant or move member access only between tenants they own', async () => {
+      const target = await createTenant();
+      await addMembership(target.id, a.owner.id, 'owner');
+      const user = await seedMember(a.tenant.id, 'editor');
+      const sourceMembers = await ownerA.agent.get('/api/v1/admin/members').expect(200);
+      const member = sourceMembers.body.data.find(
+        (item: { email: string }) => item.email === user.email,
+      );
+
+      await ownerA.agent
+        .post(`/api/v1/tenant/members/${member.id}/move`)
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ targetTenantId: b.tenant.id, removeFromSource: true })
+        .expect(403);
+      await ownerA.agent
+        .post(`/api/v1/tenant/members/${member.id}/move`)
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ targetTenantId: target.id, removeFromSource: true })
+        .expect(201);
+
+      const sourceAfter = await ownerA.agent.get('/api/v1/admin/members').expect(200);
+      expect(
+        sourceAfter.body.data.some((item: { email: string }) => item.email === user.email),
+      ).toBe(false);
+      const movedUser = await login(server, user);
+      expect(movedUser.session.activeTenant).toMatchObject({ id: target.id, role: 'editor' });
+    });
+
+    it('allows tenant admins to manage their tenant without owner settings access', async () => {
+      const admin = await seedMember(a.tenant.id, 'admin');
+      const adminSession = await login(server, admin);
+      expect(adminSession.session.permissions).toContain('members:manage');
+      expect(adminSession.session.permissions).not.toContain('tenant:manage');
+      await adminSession.agent.get('/api/v1/admin/members').expect(200);
+      await adminSession.agent
+        .post('/api/v1/auth/switch-tenant')
+        .set('x-csrf-token', adminSession.csrf)
+        .send({ tenantId: b.tenant.id })
+        .expect(403);
+      await adminSession.agent
+        .patch('/api/v1/tenant/theme')
+        .set('x-csrf-token', adminSession.csrf)
+        .send({ themeColor: '#123456' })
+        .expect(403);
+    });
+  });
+
+  describe('tenant administration', () => {
+    it('persists an owner-selected theme within the active tenant', async () => {
+      const color = '#123456';
+      await ownerA.agent
+        .patch('/api/v1/tenant/theme')
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ themeColor: color })
+        .expect(200);
+      const theme = await ownerA.agent.get('/api/v1/tenant/theme').expect(200);
+      expect(theme.body.data.themeColor).toBe(color);
+      const otherTenant = await ownerB.agent.get('/api/v1/tenant/theme').expect(200);
+      expect(otherTenant.body.data.themeColor).not.toBe(color);
+    });
+
+    it('previews and applies schema only for tenants the owner owns', async () => {
+      const target = await createTenant();
+      await addMembership(target.id, a.owner.id, 'owner');
+      const document = {
+        version: 1,
+        entities: [
+          {
+            key: 'shared_article',
+            name: 'Shared Article',
+            pluralName: 'Shared Articles',
+            fields: [{ key: 'title', label: 'Title', type: 'text' }],
+          },
+        ],
+      };
+      await ownerA.agent
+        .post('/api/v1/admin/config/distribute/preview')
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ targetTenantIds: [b.tenant.id], document })
+        .expect(403);
+      const preview = await ownerA.agent
+        .post('/api/v1/admin/config/distribute/preview')
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ targetTenantIds: [target.id], document })
+        .expect(200);
+      expect(
+        preview.body.data[0].plan.changes.map((change: { action: string }) => change.action),
+      ).toEqual(['createEntity', 'createField']);
+      await ownerA.agent
+        .post('/api/v1/admin/config/distribute/apply')
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ targetTenantIds: [target.id], document, confirm: true })
+        .expect(200);
+
+      const targetOwner = await login(server, a.owner);
+      await targetOwner.agent
+        .post('/api/v1/auth/switch-tenant')
+        .set('x-csrf-token', targetOwner.csrf)
+        .send({ tenantId: target.id })
+        .expect(200);
+      const entities = await targetOwner.agent.get('/api/v1/admin/entities').expect(200);
+      expect(
+        entities.body.data.some((entity: { key: string }) => entity.key === 'shared_article'),
+      ).toBe(true);
+
+      const imported = await seedMember(a.tenant.id, 'admin');
+      const sourceList = await ownerA.agent.get('/api/v1/admin/members').expect(200);
+      const sourceMembership = sourceList.body.data.find(
+        (member: { email: string }) => member.email === imported.email,
+      );
+      const result = await ownerA.agent
+        .post('/api/v1/tenant/access/import')
+        .set('x-csrf-token', ownerA.csrf)
+        .send({ targetTenantIds: [target.id], memberIds: [sourceMembership.id] })
+        .expect(201);
+      expect(result.body.data).toMatchObject({ imported: 1, skipped: 0 });
+      const importedAdmin = await login(server, imported);
+      await importedAdmin.agent
+        .post('/api/v1/auth/switch-tenant')
+        .set('x-csrf-token', importedAdmin.csrf)
+        .send({ tenantId: target.id })
+        .expect(200);
+      expect(
+        (await importedAdmin.agent.get('/api/v1/auth/session').expect(200)).body.data.activeTenant,
+      ).toMatchObject({ id: target.id, role: 'admin' });
     });
   });
 

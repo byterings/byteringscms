@@ -155,6 +155,29 @@ passed. Docker daemon access is unavailable here; the release workflow now
 builds and checks readiness for both local and server Compose modes. The 0.1.3
 release is not published yet.
 
+## Tenant administration and Admin Studio themes (2026-12-03)
+
+Tenant owners can grant a member access to another tenant they also own, with
+an explicit option to retain or remove source access. Transfers preserve the
+member role, prevent removing the last source owner, and audit both tenant
+sides. Existing tenant `admin` permissions remain scoped to their membership;
+they do not include owner-only tenant settings.
+
+The Tenant administration page copies selected members (preserving their
+tenant role and skipping existing destination memberships) and previews/applies
+non-pruning schema distribution to selected active tenants the current owner
+owns. It distributes entities, fields, validation, permissions, and display
+settings; records and media are not included. Destination-only schema is
+preserved. Owners can also set a tenant-wide Admin Studio brand color. A top-bar
+light/dark toggle stores each user's preference in their browser.
+
+An additive Prisma migration adds `tenants.theme_color` with the existing
+starter brand as its default. Format, lint, typecheck, production build, and the
+full workspace test suite pass locally. API integration tests ran against a
+disposable PostgreSQL 17 container, including the restore drill (165 API tests
+passed); all 11 Playwright browser tests passed, including the brand color and
+dark theme preference flow. Remote GitHub Actions remain environment-bound.
+
 ---
 
 ## Completed
