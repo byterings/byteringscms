@@ -1,6 +1,6 @@
 'use client';
 
-import type { FieldType } from '@byterings-dev/contracts';
+import type { FieldType, RichTextBlock, RichTextDocument } from '@byterings-dev/contracts';
 import { Checkbox, Input, Select, Textarea } from './ui';
 import { RelationPicker } from './relation-picker';
 import { MediaPicker } from './media-picker';
@@ -76,6 +76,106 @@ export function FieldInput({ id, field, value, onChange, disabled, invalid }: Pr
           onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
         />
       );
+    case 'richtext': {
+      const doc =
+        value && typeof value === 'object'
+          ? (value as RichTextDocument)
+          : { type: 'doc' as const, blocks: [] };
+      const blocks = doc.blocks ?? [];
+      const updateBlock = (index: number, patch: Partial<RichTextBlock>) => {
+        onChange({
+          type: 'doc',
+          blocks: blocks.map((block, i) => (i === index ? { ...block, ...patch } : block)),
+        });
+      };
+      return (
+        <div id={id} className="space-y-3" aria-label={field.label}>
+          {blocks.map((block, index) => (
+            <div key={index} className="rounded-md border border-border p-3">
+              <div className="mb-2 flex gap-2">
+                <Select
+                  aria-label={`Block ${index + 1} type`}
+                  disabled={disabled}
+                  value={block.type}
+                  onChange={(e) =>
+                    updateBlock(index, {
+                      type: e.target.value as RichTextBlock['type'],
+                      level: e.target.value === 'heading' ? 2 : undefined,
+                    })
+                  }
+                >
+                  <option value="paragraph">Paragraph</option>
+                  <option value="heading">Heading</option>
+                  <option value="quote">Quote</option>
+                  <option value="code">Code</option>
+                  <option value="bullet">Bullet</option>
+                  <option value="ordered">Numbered item</option>
+                </Select>
+                {block.type === 'heading' ? (
+                  <Select
+                    aria-label={`Heading ${index + 1} level`}
+                    disabled={disabled}
+                    value={block.level ?? 2}
+                    onChange={(e) =>
+                      updateBlock(index, { level: Number(e.target.value) as 1 | 2 | 3 })
+                    }
+                  >
+                    <option value={1}>Heading 1</option>
+                    <option value={2}>Heading 2</option>
+                    <option value={3}>Heading 3</option>
+                  </Select>
+                ) : null}
+                <button
+                  type="button"
+                  className="text-sm text-danger"
+                  disabled={disabled}
+                  aria-label={`Remove block ${index + 1}`}
+                  onClick={() =>
+                    onChange({ type: 'doc', blocks: blocks.filter((_, i) => i !== index) })
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+              <Textarea
+                aria-label={`${field.label} block ${index + 1}`}
+                disabled={disabled}
+                rows={block.type === 'code' ? 4 : 3}
+                value={block.text}
+                onChange={(e) => updateBlock(index, { text: e.target.value })}
+              />
+              <div className="mt-2 flex gap-4">
+                {(['bold', 'italic'] as const).map((mark) => (
+                  <Checkbox
+                    key={mark}
+                    label={mark === 'bold' ? 'Bold' : 'Italic'}
+                    checked={block.marks?.includes(mark) ?? false}
+                    disabled={disabled}
+                    onChange={(e) =>
+                      updateBlock(index, {
+                        marks: e.target.checked
+                          ? [...new Set([...(block.marks ?? []), mark])]
+                          : (block.marks ?? []).filter((item) => item !== mark),
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="rounded border border-border px-3 py-2 text-sm"
+            disabled={disabled}
+            onClick={() =>
+              onChange({ type: 'doc', blocks: [...blocks, { type: 'paragraph', text: '' }] })
+            }
+          >
+            Add content block
+          </button>
+        </div>
+      );
+    }
     case 'integer':
       return (
         <Input
@@ -221,6 +321,11 @@ export function formatValue(
     case 'longtext': {
       const text = String(value);
       return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+    }
+    case 'richtext': {
+      const doc = value as RichTextDocument;
+      const text = doc?.blocks?.map((block) => block.text).join(' ') ?? '';
+      return text.length > 80 ? `${text.slice(0, 80)}…` : text || '—';
     }
     default:
       return String(value);

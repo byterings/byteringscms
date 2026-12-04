@@ -38,6 +38,7 @@ describe('record engine', () => {
         { key: 'sku', type: 'text', label: 'SKU', unique: true },
         { key: 'price', type: 'decimal', label: 'Price', required: true, config: { min: 0 } },
         { key: 'isActive', type: 'boolean', label: 'Active', defaultValue: true },
+        { key: 'body', type: 'richtext', label: 'Body' },
         { key: 'stock', type: 'integer', label: 'Stock' },
         {
           key: 'tags',
@@ -67,12 +68,35 @@ describe('record engine', () => {
     await closeFixtureDb();
   });
 
+  it('rejects malformed rich-text block documents', async () => {
+    await send(owner, 'post', R, {
+      data: {
+        name: 'Malformed article',
+        price: '1.00',
+        body: { type: 'doc', blocks: [{ type: 'html', text: '<script>' }] },
+      },
+    }).expect(422);
+  });
+
   describe('vertical slice: Product CRUD through the REST API', () => {
     let recordId: string;
 
     it('creates a record with defaults applied and values normalized', async () => {
       const res = await send(owner, 'post', R, {
-        data: { name: 'Desk lamp', price: 19.9, sku: 'LAMP-1', stock: 4 },
+        data: {
+          name: 'Desk lamp',
+          price: 19.9,
+          sku: 'LAMP-1',
+          stock: 4,
+          body: {
+            type: 'doc',
+            blocks: [
+              { type: 'heading', level: 2, text: 'A heading', marks: ['bold'] },
+              { type: 'paragraph', text: '<script>remains plain text</script>' },
+              { type: 'bullet', text: 'A list item' },
+            ],
+          },
+        },
       }).expect(201);
       recordId = res.body.data.id;
       expect(res.body.data).toMatchObject({
@@ -81,6 +105,14 @@ describe('record engine', () => {
         data: {
           name: 'Desk lamp',
           price: '19.90',
+          body: {
+            type: 'doc',
+            blocks: [
+              { type: 'heading', level: 2, text: 'A heading', marks: ['bold'] },
+              { type: 'paragraph', text: '<script>remains plain text</script>' },
+              { type: 'bullet', text: 'A list item' },
+            ],
+          },
           isActive: true,
           sku: 'LAMP-1',
           stock: 4,

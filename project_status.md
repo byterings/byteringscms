@@ -229,9 +229,10 @@ operations feature.
 | R-001 … R-007 | pnpm/Turborepo workspace, strict TS, NestJS API, Next.js Admin Studio, Prisma, CI, setup docs | root configs, `.github/workflows/ci.yml` |
 | R-101 … R-108 | Tenants, users, memberships, sessions (Argon2id, CSRF), API keys, tenant context, roles, audit, first-run setup, platform tenant administration, RLS | `apps/api/src/{auth,tenancy,members,audit,database}`, `apps/admin/src/app/(studio)/tenants` |
 | R-109 | Owner tenant administration, cross-tenant member/schema access tools, tenant branding and theme preference | `apps/api/src/{tenancy,config-sync}`, `apps/admin/src/app/(studio)/settings` |
-| R-201 … R-204 | Field type registry (11 types) with shared validators, entity/field metadata, versions | `packages/contracts/src/fields.ts`, `apps/api/src/metadata` |
+| R-201 … R-204 | Field type registry (12 types) with shared validators, entity/field metadata, versions | `packages/contracts/src/fields.ts`, `apps/api/src/metadata` |
 | R-301 … R-306 | JSONB record engine: CRUD, validation, uniqueness, filters/sort/search/pagination, field permissions, optimistic concurrency, soft delete | `apps/api/src/records` |
 | R-1301 … R-1302 | Draft/published snapshots, safe unpublish/republish, tenant-protected revision history and restore | `apps/api/src/{records,public-api}`, `apps/admin/src/app/(studio)/content` |
+| R-1303 | Validated rich-text block documents, typed Admin Studio editing and SDK `RichTextDocument` output | `packages/contracts/src/fields.ts`, `apps/admin/src/components/field-input.tsx`, `packages/sdk/src/codegen.ts` |
 | R-401 … R-404 | Admin Studio: login/setup, schema builder, metadata-driven forms and lists, members, API keys, audit log; §15 e2e | `apps/admin` |
 | R-501 … R-503 | Relationships: `record_links`, target validation, expansion, relation picker | `relations.service.ts`, `relation-picker.tsx` |
 | R-601 … R-606 | OpenAPI 3.1 + docs UI + tenant spec, contract tests, SDK, CLI, config export/diff/apply, rate/size limits | `packages/{sdk,cli}`, `apps/api/src/{openapi,config-sync}` |
@@ -277,7 +278,7 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
-- R-1303–R-1307: Safe rich text, member invitations and recovery, scheduled
+- R-1304–R-1307: Member invitations and recovery, scheduled
   publishing and approvals, custom roles/localization, and media
   organization/variants are planned as the next professional CMS work.
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
@@ -313,8 +314,8 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   major before selecting a tested plugin release.
 
 ## Pending
-- R-1303–R-1307: No implementation started yet; sequence follows the completed
-  publication and revision foundations (R-1301–R-1302).
+- R-1304–R-1307: Sequence follows the completed publication, revision, and
+  structured rich-text foundations (R-1301–R-1303).
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.

@@ -52,7 +52,7 @@ compatibility use `R-11xx` and `R-12xx`.
 
 | ID | Title | Description | Priority | Status |
 | -- | ----- | ----------- | -------- | ------ |
-| R-201 | Field type registry | text, integer, decimal, boolean, date, datetime, select, multiselect, relation, media — each with config schema, validation, serialization, filter ops | High | done |
+| R-201 | Field type registry | text, richtext, integer, decimal, boolean, date, datetime, select, multiselect, relation, media — each with config schema, validation, serialization, filter ops | High | done |
 | R-202 | Entity and field metadata | Tables, ownership/status, stable IDs and keys | High | done |
 | R-203 | Metadata admin API | CRUD for entities and fields with validation and compatibility checks | High | done |
 | R-204 | Metadata versioning | `metadata_versions` history (ADR-020) | Medium | done |
@@ -155,7 +155,7 @@ compatibility use `R-11xx` and `R-12xx`.
 | -- | ----- | ----------- | -------- | ------ |
 | R-1301 | Draft and published snapshots | Keep working edits private until publish; unpublish without deleting working content; preserve live content during migration | High | done |
 | R-1302 | Record revision history | Capture content revisions, compare versions and restore a prior revision with audit history | High | done |
-| R-1303 | Rich text and structured content | Provide safe rich-text and structured fields with server-side sanitization and typed editing | High | pending |
+| R-1303 | Rich text and structured content | Provide safe rich-text and structured fields with server-side sanitization and typed editing | High | done |
 | R-1304 | Member invitations and account recovery | Invite users by expiring single-use tokens and recover passwords without exposing account state | High | pending |
 | R-1305 | Scheduled publishing and approvals | Schedule publication and add configurable review/approval transitions with audit events | Medium | pending |
 | R-1306 | Custom roles and localization | Let owners define scoped role permissions and configure tenant locale/timezone conventions | Medium | pending |

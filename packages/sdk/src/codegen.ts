@@ -16,6 +16,9 @@ function tsType(field: FieldDefinition): string {
   switch (field.type) {
     case 'text':
     case 'longtext':
+      return 'string';
+    case 'richtext':
+      return 'RichTextDocument';
     case 'decimal':
     case 'date':
     case 'datetime':
@@ -51,6 +54,7 @@ export function generateTypes(entities: EntityDefinition[]): string {
   const lines = [
     '// Generated from platform metadata. Do not edit by hand.',
     '// Regenerate with: bytecontent types',
+    "import type { RichTextDocument } from '@byterings-dev/contracts';",
     '',
   ];
   for (const entity of [...entities].sort((a, b) => a.key.localeCompare(b.key))) {

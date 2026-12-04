@@ -82,6 +82,7 @@ test.describe.serial('vertical slice', () => {
     await addField('Name', 'Text', { required: true });
     await addField('Price', 'Decimal', { required: true, min: '0' });
     await addField('Is active', 'Boolean', { defaultOn: true });
+    await addField('Body', 'Rich text');
 
     await expect(page.getByTestId('field-row-name')).toContainText('required');
     await expect(page.getByTestId('field-row-price')).toContainText('Decimal');
@@ -102,6 +103,8 @@ test.describe.serial('vertical slice', () => {
     await expect(page.getByText('Must be at least 0')).toBeVisible();
 
     await page.getByLabel('Price').fill('19.9');
+    await page.getByRole('button', { name: 'Add content block' }).click();
+    await page.getByLabel('Body block 1').fill('Structured body');
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page).toHaveURL(/\/content\/product\/[0-9a-f-]{36}$/);
     await expect(page.getByText(/version 1/)).toBeVisible();
@@ -116,7 +119,12 @@ test.describe.serial('vertical slice', () => {
     expect(body.meta.total).toBe(1);
     expect(body.data[0]).toMatchObject({
       id: uiRecordId,
-      data: { name: 'Desk lamp', price: '19.90', isActive: true },
+      data: {
+        name: 'Desk lamp',
+        price: '19.90',
+        isActive: true,
+        body: { type: 'doc', blocks: [{ type: 'paragraph', text: 'Structured body' }] },
+      },
     });
 
     // UI and API agree on the field definitions.
@@ -131,6 +139,7 @@ test.describe.serial('vertical slice', () => {
       ['name', 'text', true],
       ['price', 'decimal', true],
       ['isActive', 'boolean', false],
+      ['body', 'richtext', false],
     ]);
 
     const updated = await api.patch(`/api/v1/entities/product/records/${uiRecordId}`, {

@@ -165,11 +165,33 @@ describe('generateTypes', () => {
             createdAt: '',
             updatedAt: '',
           },
+          {
+            id: 'c',
+            entityId: '1',
+            key: 'body',
+            label: 'Body',
+            type: 'richtext',
+            description: null,
+            required: false,
+            unique: false,
+            isPublic: false,
+            readMinRole: 'viewer',
+            writeMinRole: 'editor',
+            defaultValue: null,
+            config: {},
+            position: 2,
+            owner: 'tenant',
+            overridden: false,
+            createdAt: '',
+            updatedAt: '',
+          },
         ],
       },
     ]);
     expect(source).toContain('export interface BlogPost {');
     expect(source).toContain('  title: string;');
+    expect(source).toContain("import type { RichTextDocument } from '@byterings-dev/contracts';");
+    expect(source).toContain('  body: RichTextDocument | null;');
     expect(source).toContain('  status: "draft" | "live" | null;');
     expect(source).toContain('"blog-post": BlogPost;');
   });

@@ -377,13 +377,18 @@ contract is authoritative.
 
 ### 6.5 Field type registry
 
-Start with a deliberately small set: - text - rich text (only if a clear
-storage contract exists) - integer - decimal/number - boolean - date -
+Start with a deliberately small set: - text - structured rich text with a
+validated block document - integer - decimal/number - boolean - date -
 datetime - JSON/object only for controlled advanced use - single
 select - multi-select - relation - media/file reference
 
 Avoid adding dozens of field types before validation, filtering,
-serialization, and UI behavior are defined for each one.
+serialization, and UI behavior are defined for each one. Rich-text values
+use a JSON document with paragraph, heading, quote, code, bullet, and ordered
+blocks. Block text is plain text, with optional bold/italic marks; raw HTML
+is not interpreted. The server validates block types, headings and configured
+size limits, and Admin Studio provides typed block editing. The shared
+contracts and SDK expose the `RichTextDocument` type.
 
 ### 6.6 Relationships
 
@@ -474,6 +479,11 @@ new working version and leaves the public snapshot unchanged until republished.
 History is available through `GET /api/v1/entities/{entityKey}/records/{id}/revisions`
 and restoration through `POST /api/v1/entities/{entityKey}/records/{id}/revisions/{version}/restore`.
 See [ADR-031](docs/decisions/031-record-revision-history.md).
+Rich-text fields use a validated JSON block document, edited through typed
+controls in Admin Studio and represented as `RichTextDocument` in generated
+SDK types. The block text is plain text; consumers should render it as text
+and map the typed blocks and emphasis marks to their own components. See
+[ADR-032](docs/decisions/032-rich-text-block-document.md).
 
 ### API standards
 

@@ -1036,6 +1036,33 @@ export function fieldValueJsonSchema(
     case 'longtext':
       schema = { type: 'string', maxLength: fieldConfigSchemas.longtext.parse(c).maxLength };
       break;
+    case 'richtext': {
+      const config = fieldConfigSchemas.richtext.parse(c);
+      schema = {
+        type: 'object',
+        additionalProperties: false,
+        required: ['type', 'blocks'],
+        properties: {
+          type: { const: 'doc' },
+          blocks: {
+            type: 'array',
+            maxItems: config.maxBlocks,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['type', 'text'],
+              properties: {
+                type: { enum: ['paragraph', 'heading', 'quote', 'code', 'bullet', 'ordered'] },
+                text: { type: 'string', maxLength: config.maxTextLength },
+                level: { type: 'integer', minimum: 1, maximum: 3 },
+                marks: { type: 'array', items: { enum: ['bold', 'italic'] }, maxItems: 2 },
+              },
+            },
+          },
+        },
+      };
+      break;
+    }
     case 'integer': {
       const parsed = fieldConfigSchemas.integer.parse(c);
       schema = {

@@ -86,6 +86,32 @@ describe('value validation', () => {
     bad(field('text', { format: 'slug' }), 'Hello World');
   });
 
+  it('rich text: accepts typed blocks and rejects malformed or oversized documents', () => {
+    const richtext = field('richtext', { maxBlocks: 2, maxTextLength: 20 });
+    const document = ok(richtext, {
+      type: 'doc',
+      blocks: [
+        { type: 'heading', level: 2, text: 'Hello', marks: ['bold'] },
+        { type: 'paragraph', text: 'World' },
+      ],
+    }) as { type: string; blocks: unknown[] };
+    expect(document).toMatchObject({ type: 'doc' });
+    expect(document.blocks).toHaveLength(2);
+    expect(document.blocks[0]).toMatchObject({ type: 'heading', level: 2 });
+    bad(richtext, { type: 'doc', blocks: [{ type: 'heading', text: 'No level' }] });
+    bad(richtext, {
+      type: 'doc',
+      blocks: [{ type: 'paragraph', text: '<script>alert(1)</script>', extra: true }],
+    });
+    bad(field('richtext', { maxBlocks: 1 }), {
+      type: 'doc',
+      blocks: [
+        { type: 'paragraph', text: 'a' },
+        { type: 'paragraph', text: 'b' },
+      ],
+    });
+  });
+
   it('integer: whole safe numbers within bounds', () => {
     expect(ok(field('integer', { min: 0 }), 5)).toBe(5);
     bad(field('integer'), 1.5);

@@ -201,6 +201,31 @@ function ConfigEditor({
           />
         </div>
       );
+    case 'richtext':
+      return (
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Maximum blocks" htmlFor="cfg-maxBlocks" error={err('maxBlocks')}>
+            <NumberInput
+              id="cfg-maxBlocks"
+              step={1}
+              value={config.maxBlocks}
+              onChange={(v) => set('maxBlocks', v)}
+            />
+          </FormField>
+          <FormField
+            label="Maximum characters"
+            htmlFor="cfg-maxTextLength"
+            error={err('maxTextLength')}
+          >
+            <NumberInput
+              id="cfg-maxTextLength"
+              step={1000}
+              value={config.maxTextLength}
+              onChange={(v) => set('maxTextLength', v)}
+            />
+          </FormField>
+        </div>
+      );
     case 'integer':
     case 'decimal':
       return (

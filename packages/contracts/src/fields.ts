@@ -9,6 +9,7 @@ import { roleSchema } from './permissions';
 export const FIELD_TYPES = [
   'text',
   'longtext',
+  'richtext',
   'integer',
   'decimal',
   'boolean',
@@ -96,6 +97,12 @@ export const fieldConfigSchemas = {
       markdown: z.boolean().default(false),
     })
     .strict(),
+  richtext: z
+    .object({
+      maxBlocks: z.number().int().min(1).max(500).default(100),
+      maxTextLength: z.number().int().min(1).max(1_000_000).default(100_000),
+    })
+    .strict(),
   integer: z
     .object({
       min: z.number().int().safe().optional(),
@@ -144,6 +151,17 @@ export const fieldConfigSchemas = {
 
 export type FieldConfig<T extends FieldType = FieldType> = z.infer<(typeof fieldConfigSchemas)[T]>;
 
+export interface RichTextBlock {
+  type: 'paragraph' | 'heading' | 'quote' | 'code' | 'bullet' | 'ordered';
+  text: string;
+  level?: 1 | 2 | 3;
+  marks?: ('bold' | 'italic')[];
+}
+export interface RichTextDocument {
+  type: 'doc';
+  blocks: RichTextBlock[];
+}
+
 export interface FieldTypeInfo {
   type: FieldType;
   label: string;
@@ -174,6 +192,15 @@ export const FIELD_TYPE_INFO: Readonly<Record<FieldType, FieldTypeInfo>> = {
     supportsDefault: true,
     sortable: false,
     operators: ['contains', 'isNull'],
+  },
+  richtext: {
+    type: 'richtext',
+    label: 'Rich text',
+    description: 'Structured content blocks with safe headings, quotes, lists and inline emphasis.',
+    supportsUnique: false,
+    supportsDefault: false,
+    sortable: false,
+    operators: ['isNull'],
   },
   integer: {
     type: 'integer',
@@ -402,6 +429,47 @@ export function nonNullValueSchema(field: Pick<ValueFieldShape, 'type' | 'config
     case 'longtext': {
       const c = fieldConfigSchemas.longtext.parse(field.config);
       return z.string().max(c.maxLength);
+    }
+    case 'richtext': {
+      const c = fieldConfigSchemas.richtext.parse(field.config);
+      const block = z
+        .object({
+          type: z.enum(['paragraph', 'heading', 'quote', 'code', 'bullet', 'ordered']),
+          text: z.string().max(c.maxTextLength),
+          level: z.number().int().min(1).max(3).optional(),
+          marks: z
+            .array(z.enum(['bold', 'italic']))
+            .max(2)
+            .optional(),
+        })
+        .strict();
+      return z
+        .object({ type: z.literal('doc'), blocks: z.array(block).min(1).max(c.maxBlocks) })
+        .strict()
+        .superRefine((doc, ctx) => {
+          if (doc.blocks.reduce((total, item) => total + item.text.length, 0) > c.maxTextLength) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Rich text exceeds ${c.maxTextLength} characters`,
+            });
+          }
+          for (const [index, item] of doc.blocks.entries()) {
+            if (item.type === 'heading' && item.level === undefined) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['blocks', index, 'level'],
+                message: 'Heading level is required',
+              });
+            }
+            if (item.type !== 'heading' && item.level !== undefined) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['blocks', index, 'level'],
+                message: 'Only headings have a level',
+              });
+            }
+          }
+        });
     }
     case 'integer': {
       const c = fieldConfigSchemas.integer.parse(field.config);
