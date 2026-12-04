@@ -21,6 +21,7 @@ export const keys = {
   recordWorkflow: (entityKey: string, id: string) => ['record-workflow', entityKey, id] as const,
   members: ['members'] as const,
   invitations: ['member-invitations'] as const,
+  customRoles: ['custom-roles'] as const,
   apiKeys: ['api-keys'] as const,
   audit: ['audit'] as const,
   tenant: ['tenant'] as const,

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ROLE_PERMISSIONS, type Role } from '@byterings-dev/contracts';
+import { ROLE_PERMISSIONS, type Permission, type Role } from '@byterings-dev/contracts';
 import { APP_ENV } from '../config/config.module';
 import { type Env } from '../config/env';
 import { PrismaService } from '../database/prisma.service';
@@ -8,6 +8,7 @@ import { TenantDb } from '../database/tenant-db.service';
 export interface TenantAccess {
   tenantId: string;
   role: Role;
+  permissions: Permission[];
 }
 
 /**
@@ -50,14 +51,29 @@ export class TenancyService {
     const membership = await this.db.run(tenantId, (tx) =>
       tx.membership.findUnique({
         where: { tenantId_userId: { tenantId, userId } },
-        select: { role: true, tenant: { select: { status: true } } },
+        select: {
+          role: true,
+          customRole: { select: { baseRole: true, permissions: true } },
+          tenant: { select: { status: true } },
+        },
       }),
     );
     if (!membership || membership.tenant.status !== 'active') return null;
-    return { tenantId, role: membership.role };
+    return {
+      tenantId,
+      role: membership.customRole?.baseRole ?? membership.role,
+      permissions: membership.customRole
+        ? [
+            ...new Set<Permission>([
+              ...ROLE_PERMISSIONS[membership.customRole.baseRole],
+              ...(membership.customRole.permissions as Permission[]),
+            ]),
+          ]
+        : [...ROLE_PERMISSIONS[membership.role]],
+    };
   }
 
-  permissionsFor(role: Role | null): Set<(typeof ROLE_PERMISSIONS)[Role][number]> {
-    return new Set(role ? ROLE_PERMISSIONS[role] : []);
+  permissionsFor(access: TenantAccess | null): Set<Permission> {
+    return new Set(access?.permissions ?? []);
   }
 }

@@ -25,14 +25,20 @@ export const tenantSchema = z.object({
   slug: z.string(),
   name: z.string(),
   themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  locale: z.string().min(2).max(35),
+  timeZone: z.string().min(1).max(100),
   status: tenantStatusSchema,
   createdAt: z.string(),
 });
 export type Tenant = z.infer<typeof tenantSchema>;
 
-export const updateTenantRequestSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-});
+export const updateTenantRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    locale: z.string().trim().min(2).max(35).optional(),
+    timeZone: z.string().trim().min(1).max(100).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, 'Provide at least one tenant setting');
 export type UpdateTenantRequest = z.infer<typeof updateTenantRequestSchema>;
 
 export const tenantThemeSchema = z.object({
@@ -64,5 +70,6 @@ export const membershipSummarySchema = z.object({
   tenantSlug: z.string(),
   tenantName: z.string(),
   role: roleSchema,
+  customRoleName: z.string().nullable().optional(),
 });
 export type MembershipSummary = z.infer<typeof membershipSummarySchema>;

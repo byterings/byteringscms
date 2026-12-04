@@ -18,8 +18,11 @@ import {
 import { api } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
 import { keys } from '@/lib/queries';
+import { formatTenantDateTime } from '@/lib/format';
+import { useSession } from '@/lib/session';
 
 export default function AuditPage() {
+  const { session } = useSession();
   const [page, setPage] = useState(1);
   const [action, setAction] = useState('');
   const events = useQuery({
@@ -71,7 +74,11 @@ export default function AuditPage() {
               {events.data!.data.map((event) => (
                 <tr key={event.id}>
                   <Td className="whitespace-nowrap text-slate-500">
-                    {new Date(event.createdAt).toLocaleString()}
+                    {formatTenantDateTime(
+                      event.createdAt,
+                      session?.activeTenant?.locale,
+                      session?.activeTenant?.timeZone,
+                    )}
                   </Td>
                   <Td>
                     <Badge tone="blue">{event.action}</Badge>

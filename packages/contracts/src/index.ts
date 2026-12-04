@@ -1,6 +1,7 @@
 export * from './common';
 export * from './pagination';
 export * from './permissions';
+export * from './roles';
 export * from './tenants';
 export * from './tenant-admin';
 export * from './auth';

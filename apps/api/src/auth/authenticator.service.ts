@@ -104,7 +104,7 @@ export class Authenticator {
       },
       tenantId: access?.tenantId ?? null,
       role: access?.role ?? null,
-      permissions: this.tenancy.permissionsFor(access?.role ?? null),
+      permissions: this.tenancy.permissionsFor(access),
       ip,
     };
   }

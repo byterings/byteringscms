@@ -461,4 +461,39 @@ test.describe.serial('vertical slice', () => {
     await page.getByRole('button', { name: 'Send invitation' }).click();
     await expect(page.getByText(/Configure SMTP_URL and MAIL_FROM/)).toBeVisible();
   });
+
+  test('owner can configure custom roles and tenant localization', async ({ page }) => {
+    await uiSignIn(page, OWNER_A.email);
+    await page.getByRole('link', { name: 'Custom roles' }).click();
+    await page.getByRole('button', { name: 'New role' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create custom role' });
+    await dialog.getByLabel('Name').fill('Content reviewer');
+    await dialog.locator('#role-key').fill('content-reviewer');
+    await dialog.getByLabel('Field access baseline').selectOption('viewer');
+    await dialog.getByLabel('records:approve').check();
+    await dialog.getByRole('button', { name: 'Create role' }).click();
+    await expect(page.getByText('Content reviewer')).toBeVisible();
+    await expect(page.getByText(/records:approve/)).toBeVisible();
+
+    await page.getByRole('link', { name: 'Localization' }).click();
+    await page.getByLabel('Locale').fill('en-GB');
+    await page.getByLabel('Time zone').fill('Europe/London');
+    await page.getByRole('button', { name: 'Save localization' }).click();
+    await expect(page.getByText('Localization settings saved.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Locale')).toHaveValue('en-GB');
+    await expect(page.getByLabel('Time zone')).toHaveValue('Europe/London');
+
+    await page.getByRole('link', { name: 'Custom roles' }).click();
+    page.once('dialog', (confirm) => confirm.accept());
+    await page.getByRole('button', { name: 'Delete Content reviewer' }).click();
+    await expect(page.getByText('No custom roles have been created.')).toBeVisible();
+
+    const { api, csrf } = await signIn(OWNER_A.email);
+    await api.patch('/api/v1/tenant', {
+      headers: { 'x-csrf-token': csrf },
+      data: { locale: 'en', timeZone: 'UTC' },
+    });
+    await api.dispose();
+  });
 });

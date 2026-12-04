@@ -32,7 +32,7 @@ export class CurrentTenantController {
     @Ctx() ctx: RequestContext,
     @Body(new ZodValidationPipe(updateTenantRequestSchema)) body: UpdateTenantRequest,
   ) {
-    return { data: await this.tenants.rename(requireTenant(ctx), body.name) };
+    return { data: await this.tenants.updateSettings(requireTenant(ctx), body) };
   }
 
   @Get('theme')

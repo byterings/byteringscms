@@ -21,6 +21,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
+import { formatTenantDateTime } from '@/lib/format';
 import { keys, useEntities, useEntityByKey, useRecords } from '@/lib/queries';
 import { recordTitle } from '@/components/relation-picker';
 import { useSession } from '@/lib/session';
@@ -212,11 +213,21 @@ export default function RecordListPage() {
                     <Td key={field.id} className={index === 0 ? 'font-medium' : undefined}>
                       {field.type === 'relation'
                         ? relationLabel(record.data[field.key], allEntities.data, field.config)
-                        : formatValue(field.type, record.data[field.key], field.config)}
+                        : formatValue(
+                            field.type,
+                            record.data[field.key],
+                            field.config,
+                            session?.activeTenant?.locale,
+                            session?.activeTenant?.timeZone,
+                          )}
                     </Td>
                   ))}
                   <Td className="whitespace-nowrap text-slate-500">
-                    {new Date(record.updatedAt).toLocaleString()}
+                    {formatTenantDateTime(
+                      record.updatedAt,
+                      session?.activeTenant?.locale,
+                      session?.activeTenant?.timeZone,
+                    )}
                   </Td>
                   {writable ? (
                     <Td className="text-right">

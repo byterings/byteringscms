@@ -4,8 +4,9 @@ import {
   type InvitationAccept,
   type PasswordResetComplete,
   type LoginRequest,
-  ROLE_PERMISSIONS,
   type Session,
+  type Permission,
+  ROLE_PERMISSIONS,
 } from '@byterings-dev/contracts';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
@@ -297,7 +298,7 @@ export class AuthService {
     const memberships = await this.db.system((tx) =>
       tx.membership.findMany({
         where: { userId: session.userId, tenant: { status: 'active' } },
-        include: { tenant: true },
+        include: { tenant: true, customRole: true },
         orderBy: { createdAt: 'asc' },
       }),
     );
@@ -316,16 +317,28 @@ export class AuthService {
             id: active.tenant.id,
             slug: active.tenant.slug,
             name: active.tenant.name,
-            role: active.role,
+            role: active.customRole?.baseRole ?? active.role,
+            locale: active.tenant.locale,
+            timeZone: active.tenant.timeZone,
           }
         : null,
       memberships: memberships.map((m) => ({
         tenantId: m.tenantId,
         tenantSlug: m.tenant.slug,
         tenantName: m.tenant.name,
-        role: m.role,
+        role: m.customRole?.baseRole ?? m.role,
+        customRoleName: m.customRole?.name ?? null,
       })),
-      permissions: active ? [...ROLE_PERMISSIONS[active.role]] : [],
+      permissions: active
+        ? active.customRole
+          ? [
+              ...new Set<Permission>([
+                ...ROLE_PERMISSIONS[active.customRole.baseRole],
+                ...(active.customRole.permissions as Permission[]),
+              ]),
+            ]
+          : [...ROLE_PERMISSIONS[active.role]]
+        : [],
       csrfToken: session.csrfToken,
     };
   }

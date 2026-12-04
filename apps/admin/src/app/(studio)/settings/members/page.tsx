@@ -4,6 +4,7 @@ import {
   ROLES,
   type Member,
   type MemberInvitation,
+  type CustomRole,
   type Role,
   type Tenant,
 } from '@byterings-dev/contracts';
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api-client';
 import { errorMessage, fieldErrors } from '@/lib/errors';
+import { formatTenantDateTime } from '@/lib/format';
 import { keys } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -272,9 +274,20 @@ export default function MembersPage() {
     queryFn: async () =>
       (await api.request<{ data: MemberInvitation[] }>('/admin/members/invitations')).data,
   });
+  const customRoles = useQuery({
+    queryKey: keys.customRoles,
+    enabled: can('roles:manage'),
+    queryFn: async () => (await api.request<{ data: CustomRole[] }>('/admin/roles')).data,
+  });
   const update = useMutation({
     mutationFn: ({ id, role }: { id: string; role: Role }) =>
       api.request(`/admin/members/${id}`, { method: 'PATCH', body: { role } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.members }),
+    onError: (e) => setError(errorMessage(e)),
+  });
+  const assignCustomRole = useMutation({
+    mutationFn: ({ id, customRoleId }: { id: string; customRoleId: string | null }) =>
+      api.request(`/admin/members/${id}/custom-role`, { method: 'PATCH', body: { customRoleId } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.members }),
     onError: (e) => setError(errorMessage(e)),
   });
@@ -348,6 +361,29 @@ export default function MembersPage() {
                       </option>
                     ))}
                   </Select>
+                  {can('roles:manage') ? (
+                    <Select
+                      aria-label={`Custom role of ${m.email}`}
+                      className="mt-1 w-36 py-1"
+                      value={m.customRoleId ?? ''}
+                      disabled={m.userId === session?.user.id || customRoles.isLoading}
+                      onChange={(event) =>
+                        assignCustomRole.mutate({
+                          id: m.id,
+                          customRoleId: event.target.value || null,
+                        })
+                      }
+                    >
+                      <option value="">Built-in role</option>
+                      {customRoles.data?.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.name}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : m.customRoleName ? (
+                    <p className="text-xs text-slate-500">Custom: {m.customRoleName}</p>
+                  ) : null}
                 </Td>
                 <Td>
                   {can('tenant:manage') && m.userId !== session?.user.id ? (
@@ -399,7 +435,13 @@ export default function MembersPage() {
                 <tr key={invite.id}>
                   <Td className="font-medium">{invite.email}</Td>
                   <Td>{invite.role}</Td>
-                  <Td>{new Date(invite.expiresAt).toLocaleString()}</Td>
+                  <Td>
+                    {formatTenantDateTime(
+                      invite.expiresAt,
+                      session?.activeTenant?.locale,
+                      session?.activeTenant?.timeZone,
+                    )}
+                  </Td>
                   <Td className="text-right">
                     <Button
                       variant="ghost"

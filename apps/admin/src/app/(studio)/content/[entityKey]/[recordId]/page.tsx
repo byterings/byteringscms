@@ -9,6 +9,7 @@ import { RecordForm } from '@/components/record-form';
 import { Alert, Button, Loading, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
+import { formatTenantDateTime } from '@/lib/format';
 import {
   keys,
   useEntityByKey,
@@ -122,7 +123,11 @@ export default function EditRecordPage() {
         description={
           <span className="font-mono text-xs">
             {record.data.id} · version {record.data.version} · updated{' '}
-            {new Date(record.data.updatedAt).toLocaleString()}
+            {formatTenantDateTime(
+              record.data.updatedAt,
+              session?.activeTenant?.locale,
+              session?.activeTenant?.timeZone,
+            )}
           </span>
         }
       />
@@ -131,8 +136,8 @@ export default function EditRecordPage() {
           {!record.data.publishedAt
             ? 'Unpublished content is only visible in the Admin Studio.'
             : hasUnpublishedChanges
-              ? `Working changes are not public. Live since ${new Date(record.data.publishedAt).toLocaleString()}.`
-              : `Published ${new Date(record.data.publishedAt).toLocaleString()}`}
+              ? `Working changes are not public. Live since ${formatTenantDateTime(record.data.publishedAt, session?.activeTenant?.locale, session?.activeTenant?.timeZone)}.`
+              : `Published ${formatTenantDateTime(record.data.publishedAt, session?.activeTenant?.locale, session?.activeTenant?.timeZone)}`}
         </span>
         {can('records:write') ? (
           <Button
@@ -205,7 +210,12 @@ export default function EditRecordPage() {
           {workflow.data?.scheduledPublishAt ? (
             <div className="mt-3 flex items-center gap-3 text-sm">
               <span>
-                Scheduled for {new Date(workflow.data.scheduledPublishAt).toLocaleString()}
+                Scheduled for{' '}
+                {formatTenantDateTime(
+                  workflow.data.scheduledPublishAt,
+                  session?.activeTenant?.locale,
+                  session?.activeTenant?.timeZone,
+                )}
               </span>
               {can('records:write') ? (
                 <Button
@@ -289,7 +299,11 @@ export default function EditRecordPage() {
                       Version {revision.version} · {revision.action}
                     </p>
                     <p className="text-sm text-slate-500">
-                      {new Date(revision.createdAt).toLocaleString()}
+                      {formatTenantDateTime(
+                        revision.createdAt,
+                        session?.activeTenant?.locale,
+                        session?.activeTenant?.timeZone,
+                      )}
                     </p>
                   </div>
                   {can('records:write') && revision.version !== record.data.version ? (

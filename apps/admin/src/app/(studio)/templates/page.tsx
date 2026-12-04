@@ -23,6 +23,8 @@ import {
 import { api } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
 import { keys } from '@/lib/queries';
+import { formatTenantDateTime } from '@/lib/format';
+import { useSession } from '@/lib/session';
 
 const ACTION_LABELS: Record<
   UpgradeItem['action'],
@@ -38,6 +40,7 @@ const ACTION_LABELS: Record<
 };
 
 function UpgradeDialog({ template, onClose }: { template: TemplateInfo; onClose: () => void }) {
+  const { session } = useSession();
   const queryClient = useQueryClient();
   const [accept, setAccept] = useState(false);
   const plan = useQuery({
@@ -142,7 +145,12 @@ function UpgradeDialog({ template, onClose }: { template: TemplateInfo; onClose:
                 {history.data.map((h) => (
                   <li key={h.id}>
                     <Badge tone={h.status === 'applied' ? 'green' : 'red'}>{h.status}</Badge> v
-                    {h.fromVersion} → v{h.toVersion} · {new Date(h.createdAt).toLocaleString()}
+                    {h.fromVersion} → v{h.toVersion} ·{' '}
+                    {formatTenantDateTime(
+                      h.createdAt,
+                      session?.activeTenant?.locale,
+                      session?.activeTenant?.timeZone,
+                    )}
                   </li>
                 ))}
               </ul>

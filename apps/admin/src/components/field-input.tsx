@@ -4,6 +4,7 @@ import type { FieldType, RichTextBlock, RichTextDocument } from '@byterings-dev/
 import { Checkbox, Input, Select, Textarea } from './ui';
 import { RelationPicker } from './relation-picker';
 import { MediaPicker } from './media-picker';
+import { formatTenantDateTime } from '@/lib/format';
 
 export interface InputField {
   key: string;
@@ -298,13 +299,17 @@ export function formatValue(
   type: FieldType,
   value: unknown,
   config: Record<string, unknown>,
+  locale?: string,
+  timeZone?: string,
 ): string {
   if (value === null || value === undefined) return '—';
   switch (type) {
     case 'boolean':
       return value ? 'Yes' : 'No';
     case 'datetime':
-      return typeof value === 'string' ? new Date(value).toLocaleString() : String(value);
+      return typeof value === 'string'
+        ? formatTenantDateTime(value, locale, timeZone)
+        : String(value);
     case 'select': {
       const options = (config.options as Option[] | undefined) ?? [];
       return options.find((o) => o.value === value)?.label ?? String(value);

@@ -100,6 +100,12 @@ docs/decisions      ADRs
   cross-tenant actions; a cross-tenant action verifies ownership of every
   source and destination tenant. Per-tenant Admin Studio brand colors are
   stored with the tenant; light/dark mode is a per-user browser preference.
+- Tenant owners can define custom permission bundles based on viewer, editor,
+  or admin. Baseline role permissions remain active and custom permissions are
+  additive. Custom roles cannot grant tenant ownership or custom-role
+  management; only owners can manage and assign roles. The active tenant's
+  locale and IANA time zone are available in session context and are used by
+  Admin Studio date and number formatting.
 
 ## Integrations
 

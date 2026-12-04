@@ -8,6 +8,8 @@ export const memberSchema = z.object({
   email: z.string(),
   name: z.string(),
   role: roleSchema,
+  customRoleId: z.uuid().nullable().optional(),
+  customRoleName: z.string().nullable().optional(),
   createdAt: z.string(),
 });
 export type Member = z.infer<typeof memberSchema>;

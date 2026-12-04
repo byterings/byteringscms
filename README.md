@@ -544,6 +544,9 @@ tenant settings. Owners can grant or move a member's access between tenants
 they own, copy selected member access with its role, and preview schema changes
 before distributing entities and fields to those tenants. Tenant owners can choose the shared admin brand color, and
 each user can switch their own Admin Studio between light and dark mode.
+Owners can also define tenant-scoped custom roles that add permissions to a
+viewer, editor, or admin baseline, and set the tenant locale and IANA time zone
+used by Admin Studio date and number formatting.
 
 ### 8.2 Customer frontends
 

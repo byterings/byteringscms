@@ -5,6 +5,7 @@ import {
   type MoveMemberRequest,
   type Tenant,
   type TenantTheme,
+  type UpdateTenantRequest,
 } from '@byterings-dev/contracts';
 import { type Tenant as TenantRow, type TenantStatus } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
@@ -21,6 +22,8 @@ export function toTenant(row: TenantRow): Tenant {
     slug: row.slug,
     name: row.name,
     themeColor: row.themeColor,
+    locale: row.locale,
+    timeZone: row.timeZone,
     status: row.status,
     createdAt: row.createdAt.toISOString(),
   };
@@ -40,17 +43,43 @@ export class TenantsService {
     return toTenant(await this.prisma.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId } }));
   }
 
-  async rename(ctx: TenantContext, name: string): Promise<Tenant> {
+  async updateSettings(ctx: TenantContext, input: UpdateTenantRequest): Promise<Tenant> {
+    const data: { name?: string; locale?: string; timeZone?: string } = {};
+    if (input.name !== undefined) data.name = input.name;
+    if (input.locale !== undefined) {
+      try {
+        data.locale = Intl.getCanonicalLocales(input.locale)[0];
+      } catch {
+        throw AppError.validation([{ path: 'locale', message: 'Enter a valid BCP 47 locale tag' }]);
+      }
+    }
+    if (input.timeZone !== undefined) {
+      try {
+        new Intl.DateTimeFormat('en', {
+          timeZone: input.timeZone,
+        }).format(0);
+        data.timeZone = input.timeZone;
+      } catch {
+        throw AppError.validation([
+          { path: 'timeZone', message: 'Enter a valid IANA time-zone name' },
+        ]);
+      }
+    }
     return this.db.run(ctx.tenantId, async (tx) => {
-      const row = await tx.tenant.update({ where: { id: ctx.tenantId }, data: { name } });
+      const row = await tx.tenant.update({ where: { id: ctx.tenantId }, data });
       await this.audit.record(tx, ctx, {
         action: 'tenant.updated',
         targetType: 'tenant',
         targetId: ctx.tenantId,
-        changedKeys: ['name'],
+        changedKeys: Object.keys(data),
       });
       return toTenant(row);
     });
+  }
+
+  async localization(ctx: TenantContext): Promise<{ locale: string; timeZone: string }> {
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId } });
+    return { locale: tenant.locale, timeZone: tenant.timeZone };
   }
 
   async theme(ctx: TenantContext): Promise<TenantTheme> {

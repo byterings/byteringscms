@@ -39,7 +39,14 @@ export const sessionSchema = z.object({
   }),
   tenancyMode: z.enum(['single', 'multi']),
   activeTenant: z
-    .object({ id: z.uuid(), slug: z.string(), name: z.string(), role: roleSchema })
+    .object({
+      id: z.uuid(),
+      slug: z.string(),
+      name: z.string(),
+      role: roleSchema,
+      locale: z.string(),
+      timeZone: z.string(),
+    })
     .nullable(),
   memberships: z.array(membershipSummarySchema),
   permissions: z.array(permissionSchema),

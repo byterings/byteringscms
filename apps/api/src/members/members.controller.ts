@@ -16,6 +16,7 @@ import {
   type AddMemberRequest,
   type CreateMemberInvitation,
   type UpdateMemberRequest,
+  assignCustomRoleSchema,
 } from '@byterings-dev/contracts';
 import { RequirePermissions, RequireUser } from '../auth/auth.decorators';
 import { Ctx, requireTenant, type RequestContext } from '../common/request-context';
@@ -72,6 +73,16 @@ export class MembersController {
     @Body(new ZodValidationPipe(updateMemberRequestSchema)) body: UpdateMemberRequest,
   ) {
     return { data: await this.members.updateRole(requireTenant(ctx), id, body.role) };
+  }
+
+  @Patch(':id/custom-role')
+  @RequirePermissions('roles:manage')
+  async assignCustomRole(
+    @Ctx() ctx: RequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(assignCustomRoleSchema)) body: { customRoleId: string | null },
+  ) {
+    return { data: await this.members.assignCustomRole(requireTenant(ctx), id, body.customRoleId) };
   }
 
   @Delete(':id')

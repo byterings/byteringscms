@@ -46,6 +46,8 @@ model Tenant {
   slug       String       @unique
   name       String
   themeColor String       @default("#5b3df0") @map("theme_color")
+  locale     String       @default("en")
+  timeZone   String       @default("UTC") @map("time_zone")
   status     TenantStatus @default(active)
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -54,6 +56,7 @@ model Tenant {
   apiKeys     ApiKey[]
   entities    Entity[]
   invitations MembershipInvitation[]
+  customRoles CustomRole[]
 
   @@map("tenants")
 }
@@ -79,19 +82,40 @@ model User {
 
 /// Tenant-owned (RLS).
 model Membership {
-  id        String         @id @default(uuid()) @db.Uuid
-  tenantId  String         @map("tenant_id") @db.Uuid
-  userId    String         @map("user_id") @db.Uuid
-  role      MembershipRole
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  role         MembershipRole
+  customRoleId String?        @map("custom_role_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customRole CustomRole? @relation(fields: [customRoleId, tenantId], references: [id, tenantId], onDelete: Restrict)
 
   @@unique([tenantId, userId])
   @@index([userId])
   @@map("memberships")
+}
+
+/// Tenant-defined permission bundles. Owners alone create and assign them.
+model CustomRole {
+  id          String         @id @default(uuid()) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  key         String
+  name        String
+  baseRole    MembershipRole @map("base_role")
+  permissions String[]       @default([])
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([tenantId, key])
+  @@unique([id, tenantId])
+  @@map("custom_roles")
 }
 
 /// Browser sessions (ADR-013). Only the SHA-256 hash of the token is stored.

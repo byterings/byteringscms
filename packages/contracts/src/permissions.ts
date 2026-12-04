@@ -27,6 +27,7 @@ export const PERMISSIONS = [
   'records:read',
   'records:write',
   'records:approve',
+  'roles:manage',
   'media:read',
   'media:write',
 ] as const;
@@ -44,7 +45,7 @@ const ADMIN: readonly Permission[] = [
   'audit:read',
   'records:approve',
 ];
-const OWNER: readonly Permission[] = [...ADMIN, 'tenant:manage'];
+const OWNER: readonly Permission[] = [...ADMIN, 'tenant:manage', 'roles:manage'];
 
 /** Fixed permission matrix for the built-in roles. */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {

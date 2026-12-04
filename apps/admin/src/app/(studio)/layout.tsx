@@ -5,6 +5,7 @@ import {
   Database,
   Building2,
   FileText,
+  Globe,
   Home,
   Image as ImageIcon,
   KeyRound,
@@ -14,6 +15,7 @@ import {
   Palette,
   ScrollText,
   Settings,
+  ShieldCheck,
   Sun,
   Users,
 } from 'lucide-react';
@@ -169,6 +171,11 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                     Members
                   </NavLink>
                 ) : null}
+                {can('roles:manage') ? (
+                  <NavLink href="/settings/roles" icon={ShieldCheck}>
+                    Custom roles
+                  </NavLink>
+                ) : null}
                 {can('audit:read') ? (
                   <NavLink href="/settings/audit" icon={ScrollText}>
                     Audit log
@@ -182,6 +189,11 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                 {can('tenant:manage') ? (
                   <NavLink href="/settings/theme" icon={Palette}>
                     Admin theme
+                  </NavLink>
+                ) : null}
+                {can('tenant:manage') ? (
+                  <NavLink href="/settings/localization" icon={Globe}>
+                    Localization
                   </NavLink>
                 ) : null}
                 <NavLink href="/settings/account" icon={Settings}>

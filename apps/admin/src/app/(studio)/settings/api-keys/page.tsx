@@ -27,6 +27,8 @@ import {
 import { api } from '@/lib/api-client';
 import { errorMessage, fieldErrors } from '@/lib/errors';
 import { keys } from '@/lib/queries';
+import { formatTenantDateTime } from '@/lib/format';
+import { useSession } from '@/lib/session';
 
 function CreateKeyDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -137,6 +139,7 @@ function CreateKeyDialog({ onClose }: { onClose: () => void }) {
 }
 
 export default function ApiKeysPage() {
+  const { session } = useSession();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const keysQuery = useQuery({
@@ -197,7 +200,13 @@ export default function ApiKeysPage() {
                     </div>
                   </Td>
                   <Td className="text-slate-500">
-                    {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString() : 'Never'}
+                    {k.lastUsedAt
+                      ? formatTenantDateTime(
+                          k.lastUsedAt,
+                          session?.activeTenant?.locale,
+                          session?.activeTenant?.timeZone,
+                        )
+                      : 'Never'}
                   </Td>
                   <Td>
                     {k.revokedAt ? (
