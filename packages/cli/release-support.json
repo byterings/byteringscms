@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "platformVersion": "0.1.4",
-  "cliVersion": "0.1.4",
-  "sdkVersion": "0.1.4",
-  "contractsVersion": "0.1.4",
+  "platformVersion": "0.1.5",
+  "cliVersion": "0.1.5",
+  "sdkVersion": "0.1.5",
+  "contractsVersion": "0.1.5",
   "support": {
     "node": {
       "minimumMajorVersion": 24,

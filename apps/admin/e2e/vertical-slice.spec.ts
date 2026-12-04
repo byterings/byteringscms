@@ -90,6 +90,7 @@ test.describe.serial('vertical slice', () => {
   });
 
   test('8 + 11. create a Product in the UI; invalid data is rejected', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
     await uiSignIn(page, OWNER_A.email);
     await page
       .getByRole('navigation', { name: 'Main' })
@@ -108,6 +109,25 @@ test.describe.serial('vertical slice', () => {
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page).toHaveURL(/\/content\/product\/[0-9a-f-]{36}$/);
     await expect(page.getByText(/version 1/)).toBeVisible();
+    await expect(page.getByTestId('record-revision-history')).toContainText('Version 1 · created');
+    await expect(page.getByTestId('record-api-response')).toContainText(
+      'GET /api/v1/entities/product/records/',
+    );
+    await expect(page.getByLabel('API response JSON')).toContainText('"name": "Desk lamp"');
+    const formBounds = await page.getByTestId('record-editor-form').boundingBox();
+    const sidebarBounds = await page.getByLabel('Record details').boundingBox();
+    expect(formBounds).not.toBeNull();
+    expect(sidebarBounds).not.toBeNull();
+    expect(sidebarBounds!.x).toBeGreaterThan(formBounds!.x + formBounds!.width);
+
+    await page.setViewportSize({ width: 900, height: 1000 });
+    const stackedFormBounds = await page.getByTestId('record-editor-form').boundingBox();
+    const stackedSidebarBounds = await page.getByLabel('Record details').boundingBox();
+    expect(stackedFormBounds).not.toBeNull();
+    expect(stackedSidebarBounds).not.toBeNull();
+    expect(stackedSidebarBounds!.y).toBeGreaterThan(
+      stackedFormBounds!.y + stackedFormBounds!.height,
+    );
     uiRecordId = page.url().split('/').pop()!;
   });
 
@@ -498,8 +518,20 @@ test.describe.serial('vertical slice', () => {
   });
 
   test('media library supports folders and searchable tags', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
     await uiSignIn(page, OWNER_A.email);
     await page.goto('/media');
+    const typeFilter = page.getByLabel('Filter by type');
+    const folderFilter = page.getByLabel('Filter by folder');
+    const typeBounds = await typeFilter.boundingBox();
+    const folderBounds = await folderFilter.boundingBox();
+    expect(typeBounds).not.toBeNull();
+    expect(folderBounds).not.toBeNull();
+    expect(Math.abs(typeBounds!.y - folderBounds!.y)).toBeLessThan(2);
+    await expect(page.getByRole('button', { name: 'Create folder' })).toHaveCSS(
+      'white-space',
+      'nowrap',
+    );
     await page.getByLabel('New folder name').fill('E2E assets');
     await page.getByRole('button', { name: 'Create folder' }).click();
     await expect(page.getByRole('option', { name: 'E2E assets' })).toBeAttached();

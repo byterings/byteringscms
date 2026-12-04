@@ -111,7 +111,7 @@ export default function EditRecordPage() {
       : 'Publish';
   const title = entity.data.titleField ? record.data.data[entity.data.titleField] : null;
   return (
-    <div className="max-w-3xl">
+    <div className="w-full max-w-screen-2xl">
       <p className="mb-2 text-sm">
         <Link href={`/content/${entityKey}`} className="text-brand-600 hover:underline">
           {entity.data.pluralName}
@@ -269,68 +269,96 @@ export default function EditRecordPage() {
           ) : null}
         </section>
       ) : null}
-      {saved ? (
-        <div className="mb-4">
-          <Alert tone="success">Saved.</Alert>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        <div className="min-w-0">
+          {saved ? (
+            <div className="mb-4">
+              <Alert tone="success">Saved.</Alert>
+            </div>
+          ) : null}
+          <RecordForm
+            key={`${record.data.id}-${record.data.version}`}
+            entity={entity.data}
+            record={record.data}
+            onSaved={() => setSaved(true)}
+          />
         </div>
-      ) : null}
-      <RecordForm
-        key={`${record.data.id}-${record.data.version}`}
-        entity={entity.data}
-        record={record.data}
-        onSaved={() => setSaved(true)}
-      />
-      <section className="mt-8 border-t border-slate-200 pt-6">
-        <h2 className="text-lg font-semibold">Revision history</h2>
-        <p className="mb-4 text-sm text-slate-500">
-          The latest {revisions.data?.meta.pageSize ?? 20} saved versions are shown.
-        </p>
-        {revisions.isError ? <Alert>{errorMessage(revisions.error)}</Alert> : null}
-        {restore.isError ? <Alert>{errorMessage(restore.error)}</Alert> : null}
-        {revisions.isLoading ? (
-          <Loading />
-        ) : (
-          <ol className="space-y-3">
-            {revisions.data?.data.map((revision) => (
-              <li key={revision.id} className="rounded-lg border border-slate-200 bg-white p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium">
-                      Version {revision.version} · {revision.action}
-                    </p>
-                    <p className="text-sm text-slate-500">
-                      {formatTenantDateTime(
-                        revision.createdAt,
-                        session?.activeTenant?.locale,
-                        session?.activeTenant?.timeZone,
-                      )}
-                    </p>
-                  </div>
-                  {can('records:write') && revision.version !== record.data.version ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={restore.isPending}
-                      onClick={() =>
-                        window.confirm(`Restore version ${revision.version} as a new version?`) &&
-                        restore.mutate(revision.version)
-                      }
-                    >
-                      Restore this version
-                    </Button>
-                  ) : null}
-                </div>
-                <details className="mt-3 text-sm">
-                  <summary className="cursor-pointer text-brand-700">View saved values</summary>
-                  <pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">
-                    {JSON.stringify(revision.data, null, 2)}
-                  </pre>
-                </details>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+        <aside aria-label="Record details" className="min-w-0 space-y-6">
+          <section
+            data-testid="record-revision-history"
+            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <h2 className="text-lg font-semibold">Revision history</h2>
+            <p className="mb-4 mt-1 text-sm text-slate-500">
+              The latest {revisions.data?.meta.pageSize ?? 20} saved versions are shown.
+            </p>
+            {revisions.isError ? <Alert>{errorMessage(revisions.error)}</Alert> : null}
+            {restore.isError ? <Alert>{errorMessage(restore.error)}</Alert> : null}
+            {revisions.isLoading ? (
+              <Loading />
+            ) : (
+              <ol className="space-y-3">
+                {revisions.data?.data.map((revision) => (
+                  <li key={revision.id} className="rounded-lg border border-slate-200 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-medium">
+                          Version {revision.version} · {revision.action}
+                        </p>
+                        <p className="text-sm text-slate-500">
+                          {formatTenantDateTime(
+                            revision.createdAt,
+                            session?.activeTenant?.locale,
+                            session?.activeTenant?.timeZone,
+                          )}
+                        </p>
+                      </div>
+                      {can('records:write') && revision.version !== record.data.version ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={restore.isPending}
+                          onClick={() =>
+                            window.confirm(
+                              `Restore version ${revision.version} as a new version?`,
+                            ) && restore.mutate(revision.version)
+                          }
+                        >
+                          Restore this version
+                        </Button>
+                      ) : null}
+                    </div>
+                    <details className="mt-3 text-sm">
+                      <summary className="cursor-pointer text-brand-700">View saved values</summary>
+                      <pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">
+                        {JSON.stringify(revision.data, null, 2)}
+                      </pre>
+                    </details>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+          <section
+            data-testid="record-api-response"
+            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <h2 className="text-lg font-semibold">API response</h2>
+            <p className="mb-3 mt-1 text-sm text-slate-500">
+              Current record returned by the read endpoint.
+            </p>
+            <code className="mb-2 block break-all text-xs text-slate-600">
+              GET /api/v1/entities/{entityKey}/records/{recordId}
+            </code>
+            <pre
+              aria-label="API response JSON"
+              className="max-h-[32rem] overflow-auto rounded bg-slate-50 p-3 text-xs"
+            >
+              {JSON.stringify({ data: record.data }, null, 2)}
+            </pre>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

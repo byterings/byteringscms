@@ -28,7 +28,7 @@ services:
       retries: 30
 
   api:
-    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.4}
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.5}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -58,7 +58,7 @@ services:
       - ./.bytecontent:/app/.bytecontent:ro
 
   admin:
-    image: ghcr.io/byterings/bytecontent-admin:${BYTECONTENT_VERSION:-0.1.4}
+    image: ghcr.io/byterings/bytecontent-admin:${BYTECONTENT_VERSION:-0.1.5}
     restart: unless-stopped
     depends_on: [api]
     environment:
@@ -80,7 +80,7 @@ services:
 
   # Daily housekeeping: docker compose --env-file .env.production -f docker-compose.prod.yml run --rm maintenance
   maintenance:
-    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.4}
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.5}
     profiles: ['jobs']
     depends_on:
       postgres: { condition: service_healthy }

@@ -270,11 +270,11 @@ export default function MediaPage() {
           <Alert>{errorMessage(createFolder.error ?? removeFolder.error)}</Alert>
         </div>
       ) : null}
-      <div className="mb-4 flex flex-wrap gap-3">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Input
           aria-label="Search media"
           placeholder="Search…"
-          className="max-w-xs"
+          className="min-w-0"
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -283,7 +283,7 @@ export default function MediaPage() {
         />
         <Select
           aria-label="Filter by type"
-          className="w-40"
+          className="min-w-0"
           value={kind}
           onChange={(e) => {
             setKind(e.target.value as MediaKind | '');
@@ -298,7 +298,7 @@ export default function MediaPage() {
         </Select>
         <Select
           aria-label="Filter by folder"
-          className="w-44"
+          className="min-w-0"
           value={folderId}
           onChange={(event) => {
             setFolderId(event.target.value);
@@ -316,7 +316,7 @@ export default function MediaPage() {
         <Input
           aria-label="Filter by tag"
           placeholder="Tag…"
-          className="max-w-40"
+          className="min-w-0"
           value={tag}
           onChange={(event) => {
             setTag(event.target.value);
@@ -326,7 +326,7 @@ export default function MediaPage() {
       </div>
       {can('media:write') ? (
         <form
-          className="mb-4 flex max-w-md gap-2"
+          className="mb-4 flex max-w-xl gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             createFolder.mutate();
@@ -335,12 +335,14 @@ export default function MediaPage() {
           <Input
             aria-label="New folder name"
             placeholder="New folder name"
+            className="min-w-0 flex-1"
             value={newFolder}
             onChange={(event) => setNewFolder(event.target.value)}
           />
           <Button
             type="submit"
             variant="secondary"
+            className="shrink-0 whitespace-nowrap"
             disabled={!newFolder.trim()}
             loading={createFolder.isPending}
           >
@@ -352,6 +354,7 @@ export default function MediaPage() {
             <Button
               type="button"
               variant="danger"
+              className="shrink-0 whitespace-nowrap"
               loading={removeFolder.isPending}
               onClick={() =>
                 window.confirm('Delete this empty folder?') && removeFolder.mutate(folderId)

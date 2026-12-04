@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "plugins": {
+    "cms-publishing": {
+      "version": "1.0.0",
+      "sha256": "7d348c422ffb7c2527cc51babf9dd4967915381ab8f55c8e9eba46050887b8ca",
+      "installedAt": "2026-12-04T13:31:19.575Z"
+    }
+  }
+}

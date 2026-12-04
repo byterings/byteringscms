@@ -107,6 +107,7 @@ export function RecordForm({
 
   return (
     <form
+      data-testid="record-editor-form"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
