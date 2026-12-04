@@ -83,6 +83,7 @@ export class MetadataService {
           pluralName: input.pluralName ?? `${input.name}s`,
           description: input.description ?? null,
           publicRead: input.publicRead ?? false,
+          approvalRequired: input.approvalRequired ?? false,
         },
       });
       let position = 0;
@@ -116,6 +117,9 @@ export class MetadataService {
         ...(input.pluralName !== undefined ? { pluralName: input.pluralName } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.publicRead !== undefined ? { publicRead: input.publicRead } : {}),
+        ...(input.approvalRequired !== undefined
+          ? { approvalRequired: input.approvalRequired }
+          : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
       };
       const updated = await this.bump(tx, current, data);

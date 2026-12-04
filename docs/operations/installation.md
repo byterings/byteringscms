@@ -114,6 +114,18 @@ It deletes expired sessions, prunes audit events older than
 `AUDIT_RETENTION_DAYS` (365) and purges trash older than
 `TRASH_RETENTION_DAYS` (30).
 
+For scheduled publishing, configure a separate frequent job (usually once per
+minute). In Docker Compose, run:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml run --rm \
+  --entrypoint node maintenance dist/cli/publish-due.js
+```
+
+For a native checkout, run `pnpm --filter @byterings-dev/api cli:publish-due`
+from the API working directory with its `.env` file present. The command is
+idempotent; it publishes due approved versions and removes stale schedules.
+
 ## 2. Native install
 
 Requirements: Node.js 24 or later, pnpm 10, PostgreSQL 17.x.

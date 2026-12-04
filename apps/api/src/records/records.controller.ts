@@ -21,8 +21,11 @@ import {
   type RecordGetQuery,
   type RecordListQuery,
   type UpdateRecordRequest,
+  schedulePublishRequestSchema,
+  reviewDecisionRequestSchema,
+  type SchedulePublishRequest,
 } from '@byterings-dev/contracts';
-import { RequirePermissions } from '../auth/auth.decorators';
+import { RequirePermissions, RequireUser } from '../auth/auth.decorators';
 import { Ctx, requireTenant, type RequestContext } from '../common/request-context';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { RecordsService } from './records.service';
@@ -118,6 +121,97 @@ export class RecordsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return { data: await this.records.unpublish(requireTenant(ctx), entityKey, id) };
+  }
+
+  @Get(':id/workflow')
+  @RequirePermissions('records:read')
+  async workflow(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return { data: await this.records.workflow(requireTenant(ctx), entityKey, id) };
+  }
+
+  @Post(':id/review')
+  @RequirePermissions('records:write')
+  @RequireUser()
+  async requestReview(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return { data: await this.records.requestReview(requireTenant(ctx), entityKey, id) };
+  }
+
+  @Post(':id/review/approve')
+  @RequirePermissions('records:approve')
+  @RequireUser()
+  async approveReview(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reviewDecisionRequestSchema)) body: { note?: string },
+  ) {
+    return {
+      data: await this.records.decideReview(
+        requireTenant(ctx),
+        entityKey,
+        id,
+        'approved',
+        body.note,
+      ),
+    };
+  }
+
+  @Post(':id/review/reject')
+  @RequirePermissions('records:approve')
+  @RequireUser()
+  async rejectReview(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(reviewDecisionRequestSchema)) body: { note?: string },
+  ) {
+    return {
+      data: await this.records.decideReview(
+        requireTenant(ctx),
+        entityKey,
+        id,
+        'rejected',
+        body.note,
+      ),
+    };
+  }
+
+  @Post(':id/publish-schedule')
+  @RequirePermissions('records:write')
+  @RequireUser()
+  async schedulePublish(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(schedulePublishRequestSchema)) body: SchedulePublishRequest,
+  ) {
+    return {
+      data: await this.records.schedulePublish(
+        requireTenant(ctx),
+        entityKey,
+        id,
+        new Date(body.publishAt),
+      ),
+    };
+  }
+
+  @Delete(':id/publish-schedule')
+  @RequirePermissions('records:write')
+  @HttpCode(204)
+  async cancelSchedule(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    await this.records.cancelScheduledPublish(requireTenant(ctx), entityKey, id);
   }
 
   @Get(':id/revisions')

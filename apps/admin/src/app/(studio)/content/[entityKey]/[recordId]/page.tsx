@@ -9,7 +9,13 @@ import { RecordForm } from '@/components/record-form';
 import { Alert, Button, Loading, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
-import { keys, useEntityByKey, useRecord, useRecordRevisions } from '@/lib/queries';
+import {
+  keys,
+  useEntityByKey,
+  useRecord,
+  useRecordRevisions,
+  useRecordWorkflow,
+} from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 export default function EditRecordPage() {
@@ -17,9 +23,46 @@ export default function EditRecordPage() {
   const entity = useEntityByKey(entityKey);
   const record = useRecord(entityKey, recordId);
   const queryClient = useQueryClient();
-  const { can } = useSession();
+  const { can, session } = useSession();
   const [saved, setSaved] = useState(false);
+  const [publishAt, setPublishAt] = useState('');
   const revisions = useRecordRevisions(entityKey, recordId);
+  const workflow = useRecordWorkflow(entityKey, recordId, Boolean(entity.data?.approvalRequired));
+  const refreshWorkflow = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: keys.recordWorkflow(entityKey, recordId) }),
+      queryClient.invalidateQueries({ queryKey: keys.records(entityKey) }),
+    ]);
+  };
+  const workflowAction = useMutation({
+    mutationFn: async (action: 'review' | 'approve' | 'reject') =>
+      api.request(
+        `/entities/${entityKey}/records/${recordId}/review${action === 'review' ? '' : `/${action}`}`,
+        {
+          method: 'POST',
+          ...(action === 'approve' || action === 'reject' ? { body: {} } : {}),
+        },
+      ),
+    onSuccess: refreshWorkflow,
+  });
+  const schedule = useMutation({
+    mutationFn: () =>
+      api.request(`/entities/${entityKey}/records/${recordId}/publish-schedule`, {
+        method: 'POST',
+        body: { publishAt: new Date(publishAt).toISOString() },
+      }),
+    onSuccess: async () => {
+      setPublishAt('');
+      await refreshWorkflow();
+    },
+  });
+  const cancelSchedule = useMutation({
+    mutationFn: () =>
+      api.request(`/entities/${entityKey}/records/${recordId}/publish-schedule`, {
+        method: 'DELETE',
+      }),
+    onSuccess: refreshWorkflow,
+  });
   const restore = useMutation({
     mutationFn: async (version: number) =>
       (
@@ -94,7 +137,15 @@ export default function EditRecordPage() {
         {can('records:write') ? (
           <Button
             variant={publicationAction === 'unpublish' ? 'secondary' : 'primary'}
-            disabled={publication.isPending}
+            disabled={
+              publication.isPending ||
+              Boolean(
+                entity.data.approvalRequired &&
+                (!workflow.data?.review ||
+                  workflow.data.review.status !== 'approved' ||
+                  workflow.data.review.decidedBy === session?.user.id),
+              )
+            }
             onClick={() => publication.mutate(publicationAction)}
           >
             {publication.isPending ? 'Saving…' : publicationLabel}
@@ -105,6 +156,108 @@ export default function EditRecordPage() {
         <div className="mb-4">
           <Alert>{errorMessage(publication.error)}</Alert>
         </div>
+      ) : null}
+      {entity.data.approvalRequired ? (
+        <section className="mb-5 rounded-lg border border-slate-200 bg-white p-4">
+          <h2 className="font-semibold">Review and scheduling</h2>
+          {workflow.isError ? <Alert>{errorMessage(workflow.error)}</Alert> : null}
+          <p className="my-2 text-sm text-slate-600">
+            Current version review: {workflow.data?.review?.status ?? 'not submitted'}
+            {workflow.data?.review?.note ? ` · ${workflow.data.review.note}` : ''}
+          </p>
+          {can('records:write') && workflow.data?.review?.status !== 'approved' ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={workflowAction.isPending}
+              onClick={() => workflowAction.mutate('review')}
+            >
+              Submit for review
+            </Button>
+          ) : null}
+          {can('records:approve') &&
+          workflow.data?.review?.status === 'pending' &&
+          workflow.data.review.requestedBy !== session?.user.id ? (
+            <span className="ml-2 inline-flex gap-2">
+              <Button
+                size="sm"
+                disabled={workflowAction.isPending}
+                onClick={() => workflowAction.mutate('approve')}
+              >
+                Approve
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={workflowAction.isPending}
+                onClick={() => workflowAction.mutate('reject')}
+              >
+                Reject
+              </Button>
+            </span>
+          ) : null}
+          {workflow.data?.review?.status === 'approved' &&
+          workflow.data.review.decidedBy === session?.user.id ? (
+            <p className="mt-2 text-xs text-amber-700">
+              A different admin or owner must publish content you approved.
+            </p>
+          ) : null}
+          {workflow.data?.scheduledPublishAt ? (
+            <div className="mt-3 flex items-center gap-3 text-sm">
+              <span>
+                Scheduled for {new Date(workflow.data.scheduledPublishAt).toLocaleString()}
+              </span>
+              {can('records:write') ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={cancelSchedule.isPending}
+                  onClick={() => cancelSchedule.mutate()}
+                >
+                  Cancel schedule
+                </Button>
+              ) : null}
+            </div>
+          ) : can('records:write') && workflow.data?.review?.status === 'approved' ? (
+            <form
+              className="mt-3 flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                schedule.mutate();
+              }}
+            >
+              <label className="text-sm">
+                Publish at
+                <input
+                  aria-label="Publish at"
+                  className="ml-2 rounded border px-2 py-1"
+                  type="datetime-local"
+                  required
+                  value={publishAt}
+                  onChange={(event) => setPublishAt(event.target.value)}
+                />
+              </label>
+              <Button size="sm" variant="secondary" loading={schedule.isPending}>
+                Schedule publish
+              </Button>
+            </form>
+          ) : null}
+          {workflowAction.isError ? (
+            <div className="mt-2">
+              <Alert>{errorMessage(workflowAction.error)}</Alert>
+            </div>
+          ) : null}
+          {schedule.isError ? (
+            <div className="mt-2">
+              <Alert>{errorMessage(schedule.error)}</Alert>
+            </div>
+          ) : null}
+          {cancelSchedule.isError ? (
+            <div className="mt-2">
+              <Alert>{errorMessage(cancelSchedule.error)}</Alert>
+            </div>
+          ) : null}
+        </section>
       ) : null}
       {saved ? (
         <div className="mb-4">

@@ -41,6 +41,7 @@ export function toEntity(row: EntityWithFields): EntityDefinition {
     publicRead: row.publicRead,
     publishField: row.publishField,
     publishValue: row.publishValue,
+    approvalRequired: row.approvalRequired,
     status: row.status,
     owner: row.owner,
     overridden: row.overridden,

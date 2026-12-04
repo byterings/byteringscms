@@ -29,6 +29,7 @@ export const ENTITY_ATTRS = [
   'publicRead',
   'publishField',
   'publishValue',
+  'approvalRequired',
   'status',
 ] as const;
 export const FIELD_ATTRS = [
@@ -211,6 +212,7 @@ export class ConfigSyncService {
       publicRead: entity.publicRead,
       publishField: entity.publishField,
       publishValue: entity.publishValue,
+      approvalRequired: entity.approvalRequired,
       status: entity.status,
       fields: entity.fields.map((field) => this.exportField(field, keyById)),
     };
@@ -309,6 +311,7 @@ export class ConfigSyncService {
       publicRead: entity.publicRead ?? false,
       publishField: entity.publishField ?? null,
       publishValue: entity.publishValue ?? null,
+      approvalRequired: entity.approvalRequired ?? false,
       status: entity.status ?? 'active',
       fields,
     };
@@ -504,6 +507,7 @@ export class ConfigSyncService {
             titleField: target.titleField === change.field ? null : target.titleField,
             publishField: target.publishField,
             publishValue: target.publishValue,
+            approvalRequired: target.approvalRequired,
           },
           tx,
         );
@@ -525,6 +529,7 @@ export class ConfigSyncService {
           publicRead: entity.publicRead,
           publishField: entity.publishField,
           publishValue: entity.publishValue,
+          approvalRequired: entity.approvalRequired,
           status: entity.status,
         },
         tx,

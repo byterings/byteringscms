@@ -5,8 +5,9 @@
 All roadmap phases 0-9 are implemented and tested. The platform runs
 locally end to end: API, Admin Studio, CMS template, public API, SDK, CLI,
 template upgrades, plugins, backups and restores. Professional CMS workflows
-R-1301–R-1304 now include publication snapshots, revision restore, structured
-rich text, email invitations, and password recovery.
+R-1301–R-1305 now include publication snapshots, revision restore, structured
+rich text, email invitations, password recovery, approval workflows, and
+scheduled publishing.
 
 Not done (requires infrastructure outside this repository):
 - First SaaS pilot (hosting accounts, domain, monitoring service).
@@ -242,6 +243,23 @@ all 12 Admin Studio Playwright end-to-end tests pass, including SMTP-unconfigure
 recovery and invitation screens. Formatting, lint, typecheck, and workspace
 build/test checks pass.
 
+## Scheduled publishing and approvals (2026-12-04)
+
+Entities can require review before publication. Decisions are tied to the
+record version, require a different admin/owner reviewer, and are audited.
+Review-enabled records do not bypass approvals through legacy status-field
+publishing or revision restore. Editors can schedule approved versions; edits
+invalidate prior approvals and schedules. A bounded, advisory-locked worker
+publishes due schedules in tenant transactions and creates a content revision
+and audit event. Run `cli:publish-due` from a frequent cron/systemd job (usually
+every minute); no in-process scheduler or external queue is installed.
+
+Prisma migration `scheduled_publishing_approvals` is additive and defaults
+existing entities to no required review. Full workspace tests pass (24 API
+suites, 171 tests), including the workflow integration test; formatting, lint,
+typecheck, build, OpenAPI route coverage, and all 12 Admin Studio browser tests
+pass. Release CI and container publishing still need the tagged-release run.
+
 ---
 
 ## Completed
@@ -257,6 +275,7 @@ build/test checks pass.
 | R-1301 … R-1302 | Draft/published snapshots, safe unpublish/republish, tenant-protected revision history and restore | `apps/api/src/{records,public-api}`, `apps/admin/src/app/(studio)/content` |
 | R-1303 | Validated rich-text block documents, typed Admin Studio editing and SDK `RichTextDocument` output | `packages/contracts/src/fields.ts`, `apps/admin/src/components/field-input.tsx`, `packages/sdk/src/codegen.ts` |
 | R-1304 | Expiring tenant invitations, one-time password recovery, SMTP delivery, session revocation and Admin Studio flows | `apps/api/src/{auth,members}`, `apps/admin/src/app/{invite,forgot-password,reset-password}` |
+| R-1305 | Version-specific review approvals, durable scheduled publishing, recurring due-publish CLI worker, Admin Studio workflow controls | `apps/api/src/records`, `apps/api/src/cli/publish-due.ts`, Admin record and schema pages |
 | R-401 … R-404 | Admin Studio: login/setup, schema builder, metadata-driven forms and lists, members, API keys, audit log; §15 e2e | `apps/admin` |
 | R-501 … R-503 | Relationships: `record_links`, target validation, expansion, relation picker | `relations.service.ts`, `relation-picker.tsx` |
 | R-601 … R-606 | OpenAPI 3.1 + docs UI + tenant spec, contract tests, SDK, CLI, config export/diff/apply, rate/size limits | `packages/{sdk,cli}`, `apps/api/src/{openapi,config-sync}` |
@@ -268,7 +287,8 @@ build/test checks pass.
 Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 `record_engine`, `relationships`, `media_and_templates`,
 `upgrades_and_plugins`, `tenant_admin_theme`, `record_publication_snapshots`,
-`record_revisions`, and `member_invitations_recovery`. Tenant-owned tables use
+`record_revisions`, `member_invitations_recovery`, and
+`scheduled_publishing_approvals`. Tenant-owned tables use
 RLS; password reset tokens are installation-wide and accessed through system
 database operations.
 
@@ -305,9 +325,8 @@ database operations.
 ---
 
 ## In Progress
-- R-1305–R-1307: Scheduled
-  publishing and approvals, custom roles/localization, and media
-  organization/variants are planned as the next professional CMS work.
+- R-1306–R-1307: Custom roles/localization and media organization/variants
+  remain the next professional CMS work.
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
   compatibility evidence workflow are implemented. The workflow needs a
   tagged GitHub release run before it can provide live evidence.
@@ -341,8 +360,8 @@ database operations.
   major before selecting a tested plugin release.
 
 ## Pending
-- R-1305–R-1307: Sequence follows the completed publication, revision,
-  structured rich-text, invitation, and recovery foundations (R-1301–R-1304).
+- R-1306–R-1307: Sequence follows completed publication, revision,
+  structured rich-text, invitation/recovery, and publishing-workflow stages.
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.

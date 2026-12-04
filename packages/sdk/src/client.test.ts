@@ -113,6 +113,7 @@ describe('generateTypes', () => {
         publicRead: false,
         publishField: null,
         publishValue: null,
+        approvalRequired: false,
         status: 'active',
         owner: 'tenant',
         overridden: false,

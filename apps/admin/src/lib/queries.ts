@@ -5,6 +5,7 @@ import type {
   PageMeta,
   RecordItem,
   RecordRevision,
+  RecordWorkflow,
   SetupStatus,
 } from '@byterings-dev/contracts';
 import { useQuery } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ export const keys = {
   records: (entityKey: string) => ['records', entityKey] as const,
   record: (entityKey: string, id: string) => ['records', entityKey, id] as const,
   recordRevisions: (entityKey: string, id: string) => ['record-revisions', entityKey, id] as const,
+  recordWorkflow: (entityKey: string, id: string) => ['record-workflow', entityKey, id] as const,
   members: ['members'] as const,
   invitations: ['member-invitations'] as const,
   apiKeys: ['api-keys'] as const,
@@ -99,5 +101,15 @@ export function useRecordRevisions(entityKey: string, id: string) {
         `/entities/${entityKey}/records/${id}/revisions`,
         { query: { page: 1, pageSize: 20 } },
       ),
+  });
+}
+
+export function useRecordWorkflow(entityKey: string, id: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.recordWorkflow(entityKey, id),
+    enabled,
+    queryFn: async () =>
+      (await api.request<{ data: RecordWorkflow }>(`/entities/${entityKey}/records/${id}/workflow`))
+        .data,
   });
 }

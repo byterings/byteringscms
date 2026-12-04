@@ -436,6 +436,7 @@ export class TemplateUpgradeService {
           publicRead: entity.publicRead,
           publishField: entity.publishField,
           publishValue: entity.publishValue,
+          approvalRequired: entity.approvalRequired,
           status: entity.status,
         },
         tx,

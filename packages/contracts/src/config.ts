@@ -33,6 +33,7 @@ export const configEntitySchema = z.object({
   publicRead: z.boolean().optional(),
   publishField: z.string().max(63).nullable().optional(),
   publishValue: z.string().max(100).nullable().optional(),
+  approvalRequired: z.boolean().optional(),
   status: entityStatusSchema.optional(),
   fields: z.array(configFieldSchema).max(200).default([]),
 });

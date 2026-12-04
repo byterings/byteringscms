@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   'metadata:write',
   'records:read',
   'records:write',
+  'records:approve',
   'media:read',
   'media:write',
 ] as const;
@@ -41,6 +42,7 @@ const ADMIN: readonly Permission[] = [
   'apikeys:manage',
   'templates:manage',
   'audit:read',
+  'records:approve',
 ];
 const OWNER: readonly Permission[] = [...ADMIN, 'tenant:manage'];
 

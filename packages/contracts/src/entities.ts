@@ -20,6 +20,7 @@ export const entitySchema = z.object({
   publicRead: z.boolean(),
   publishField: z.string().nullable(),
   publishValue: z.string().nullable(),
+  approvalRequired: z.boolean(),
   status: entityStatusSchema,
   owner: z.string(),
   overridden: z.boolean(),
@@ -41,6 +42,8 @@ const mutableEntityAttributes = {
   /** Field whose value decides whether a record is published (select or boolean). */
   publishField: z.string().max(63).nullable().optional(),
   publishValue: z.string().max(100).nullable().optional(),
+  /** Require an explicit reviewer decision before a version can be published. */
+  approvalRequired: z.boolean().optional(),
 };
 
 export const createEntityRequestSchema = z.object({

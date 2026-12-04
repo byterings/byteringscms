@@ -23,7 +23,8 @@
     "db:setup-local": "node scripts/setup-local-db.mjs",
     "db:new-migration": "node scripts/new-migration.mjs",
     "cli:setup": "node dist/cli/setup.js",
-    "cli:maintenance": "node dist/cli/maintenance.js"
+    "cli:maintenance": "node dist/cli/maintenance.js",
+    "cli:publish-due": "node dist/cli/publish-due.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1168.0",

@@ -43,6 +43,7 @@ function SettingsDialog({ entity, onClose }: { entity: EntityDefinition; onClose
   const [publicRead, setPublicRead] = useState(entity.publicRead);
   const [publishField, setPublishField] = useState(entity.publishField ?? '');
   const [publishValue, setPublishValue] = useState(entity.publishValue ?? '');
+  const [approvalRequired, setApprovalRequired] = useState(entity.approvalRequired);
   const [status, setStatus] = useState(entity.status);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const publishCandidates = entity.fields.filter(
@@ -71,6 +72,7 @@ function SettingsDialog({ entity, onClose }: { entity: EntityDefinition; onClose
           publicRead,
           publishField: publishField || null,
           publishValue: publishField ? publishValue || null : null,
+          approvalRequired,
           status,
         },
       }),
@@ -187,6 +189,18 @@ function SettingsDialog({ entity, onClose }: { entity: EntityDefinition; onClose
               </FormField>
             ) : null}
           </div>
+        </fieldset>
+        <fieldset className="rounded-md border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-medium text-slate-700">Editorial workflow</legend>
+          <Checkbox
+            label="Require approval before publishing"
+            checked={approvalRequired}
+            onChange={(e) => setApprovalRequired(e.target.checked)}
+          />
+          <p className="mt-2 text-xs text-slate-500">
+            Editors submit each content version for review. Admins or owners approve or reject it.
+            The author cannot review their own submission.
+          </p>
         </fieldset>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

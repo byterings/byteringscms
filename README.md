@@ -470,6 +470,14 @@ For entities configured with a publish field, the Admin Studio keeps edits to
 published records private until **Publish** is selected. **Unpublish** removes
 the public snapshot but keeps the working record. Status changes into or out of
 the configured published value continue to publish or unpublish automatically.
+That compatibility behavior is disabled for entities configured with an
+approval workflow: content remains private until a separate reviewer approves
+the current version and a user publishes it. Editors can submit review,
+admins/owners can approve or reject, and the submitter cannot review their own
+version. Approved versions can be scheduled from the record editor. Configure a
+frequent job (typically every minute) to run
+`pnpm --filter @byterings-dev/api cli:publish-due`; the worker is safe to run
+more than once and cancels schedules made stale by edits.
 The API also exposes `POST /api/v1/entities/{entityKey}/records/{id}/publish`
 and `POST /api/v1/entities/{entityKey}/records/{id}/unpublish`. Public API
 reads, relation expansion, and media visibility use the last published
@@ -479,6 +487,8 @@ new working version and leaves the public snapshot unchanged until republished.
 History is available through `GET /api/v1/entities/{entityKey}/records/{id}/revisions`
 and restoration through `POST /api/v1/entities/{entityKey}/records/{id}/revisions/{version}/restore`.
 See [ADR-031](docs/decisions/031-record-revision-history.md).
+See [ADR-034](docs/decisions/034-scheduled-publishing-approvals.md) for the
+approval and scheduling model.
 Rich-text fields use a validated JSON block document, edited through typed
 controls in Admin Studio and represented as `RichTextDocument` in generated
 SDK types. The block text is plain text; consumers should render it as text

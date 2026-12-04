@@ -176,24 +176,25 @@ enum EntityStatus {
 
 /// Entity definition (metadata). Tenant-owned (RLS). Key is immutable.
 model Entity {
-  id           String       @id @default(uuid()) @db.Uuid
-  tenantId     String       @map("tenant_id") @db.Uuid
-  key          String
-  name         String
-  pluralName   String       @map("plural_name")
-  description  String?
-  titleField   String?      @map("title_field")
-  publicRead   Boolean      @default(false) @map("public_read")
-  publishField String?      @map("publish_field")
-  publishValue String?      @map("publish_value")
-  status       EntityStatus @default(active)
+  id               String       @id @default(uuid()) @db.Uuid
+  tenantId         String       @map("tenant_id") @db.Uuid
+  key              String
+  name             String
+  pluralName       String       @map("plural_name")
+  description      String?
+  titleField       String?      @map("title_field")
+  publicRead       Boolean      @default(false) @map("public_read")
+  publishField     String?      @map("publish_field")
+  publishValue     String?      @map("publish_value")
+  approvalRequired Boolean      @default(false) @map("approval_required")
+  status           EntityStatus @default(active)
   /// tenant | template:<id> | plugin:<id> (ADR-026)
-  owner        String       @default("tenant")
-  overridden   Boolean      @default(false)
-  checksum     String?
-  version      Int          @default(1)
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  owner            String       @default("tenant")
+  overridden       Boolean      @default(false)
+  checksum         String?
+  version          Int          @default(1)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   fields  Field[]
@@ -256,11 +257,13 @@ model Record {
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  entity       Entity              @relation(fields: [entityId, tenantId], references: [id, tenantId], onDelete: Cascade)
-  uniqueValues RecordUniqueValue[]
-  linksOut     RecordLink[]        @relation("LinkSource")
-  linksIn      RecordLink[]        @relation("LinkTarget")
-  revisions    RecordRevision[]
+  entity          Entity              @relation(fields: [entityId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  uniqueValues    RecordUniqueValue[]
+  linksOut        RecordLink[]        @relation("LinkSource")
+  linksIn         RecordLink[]        @relation("LinkTarget")
+  revisions       RecordRevision[]
+  reviewRequests  RecordReview[]
+  publishSchedule ScheduledPublish?
 
   @@unique([id, tenantId])
   @@index([tenantId, entityId, deletedAt, createdAt])
@@ -283,6 +286,43 @@ model RecordRevision {
   @@unique([recordId, version])
   @@index([tenantId, recordId, createdAt])
   @@map("record_revisions")
+}
+
+/// One review decision per content version, scoped to its tenant.
+model RecordReview {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  recordId    String    @map("record_id") @db.Uuid
+  version     Int
+  status      String    @default("pending")
+  requestedBy String    @map("requested_by")
+  decidedBy   String?   @map("decided_by")
+  note        String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(3)
+
+  record Record @relation(fields: [recordId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([recordId, version])
+  @@index([tenantId, status, createdAt])
+  @@map("record_reviews")
+}
+
+/// Durable one-shot publish request. Version mismatch cancels stale schedules.
+model ScheduledPublish {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  recordId  String   @unique @map("record_id") @db.Uuid
+  version   Int
+  publishAt DateTime @map("publish_at") @db.Timestamptz(3)
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  record Record @relation(fields: [recordId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([recordId, tenantId])
+  @@index([publishAt])
+  @@map("scheduled_publishes")
 }
 
 /// Enforces unique field values across a tenant's live records (ADR-021).

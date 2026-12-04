@@ -8,6 +8,7 @@ import {
   type RecordItem,
   type RecordListQuery,
   type RecordRevision,
+  type RecordWorkflow,
   roleAtLeast,
   type UpdateRecordRequest,
 } from '@byterings-dev/contracts';
@@ -169,11 +170,13 @@ export class RecordsService {
           tenantId: ctx.tenantId,
           entityId: entity.id,
           data: data as Prisma.InputJsonObject,
-          publishedData: this.isPublished(entity, data)
-            ? (data as Prisma.InputJsonObject)
-            : Prisma.DbNull,
-          publishedAt: this.isPublished(entity, data) ? new Date() : null,
-          publishedVersion: this.isPublished(entity, data) ? 1 : null,
+          publishedData:
+            !entity.approvalRequired && this.isPublished(entity, data)
+              ? (data as Prisma.InputJsonObject)
+              : Prisma.DbNull,
+          publishedAt:
+            !entity.approvalRequired && this.isPublished(entity, data) ? new Date() : null,
+          publishedVersion: !entity.approvalRequired && this.isPublished(entity, data) ? 1 : null,
           createdById: actorId(ctx),
           updatedById: actorId(ctx),
         },
@@ -225,7 +228,7 @@ export class RecordsService {
         previous,
       );
       const data = plugin.data;
-      const published = this.updatedPublication(entity, previous, data, current);
+      const published = this.publicationAfterEdit(entity, previous, data, current);
       await this.relations.validateTargets(tx, ctx, entity, { ...values, ...plugin.values });
       const result = await tx.record.updateMany({
         where: { id, tenantId: ctx.tenantId, version: current.version, deletedAt: null },
@@ -241,6 +244,7 @@ export class RecordsService {
       });
       if (result.count === 0) throw this.versionConflict(current.version);
       await this.createRevision(tx, ctx, id, current.version + 1, data, 'updated');
+      await tx.scheduledPublish.deleteMany({ where: { tenantId: ctx.tenantId, recordId: id } });
       await this.syncUnique(tx, ctx, entity.fields, id, data);
       await this.relations.syncLinks(tx, ctx, entity, id, data);
       await this.audit.record(tx, ctx, {
@@ -266,6 +270,7 @@ export class RecordsService {
       const entity = await this.loadEntity(tx, ctx, entityKey);
       this.assertWritable(entity);
       const current = await this.findLive(tx, ctx, entity, id);
+      await this.assertApprovedForPublish(tx, ctx, entity, id, current.version);
       let data = current.data as RecordData;
       if (entity.publishField && entity.publishValue !== null) {
         const { values } = validateRecordInput(
@@ -297,6 +302,255 @@ export class RecordsService {
       });
       return this.toItem(entity, await this.findLive(tx, ctx, entity, id), ctx);
     });
+  }
+
+  async workflow(ctx: TenantContext, entityKey: string, id: string): Promise<RecordWorkflow> {
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      const record = await this.findLive(tx, ctx, entity, id);
+      const [review, schedule] = await Promise.all([
+        tx.recordReview.findFirst({
+          where: { tenantId: ctx.tenantId, recordId: id, version: record.version },
+          orderBy: { createdAt: 'desc' },
+        }),
+        tx.scheduledPublish.findUnique({ where: { recordId: id } }),
+      ]);
+      return {
+        review: review
+          ? {
+              version: review.version,
+              status: review.status as 'pending' | 'approved' | 'rejected',
+              requestedBy: review.requestedBy,
+              decidedBy: review.decidedBy,
+              note: review.note,
+              createdAt: review.createdAt.toISOString(),
+              decidedAt: review.decidedAt?.toISOString() ?? null,
+            }
+          : null,
+        scheduledPublishAt: schedule?.publishAt.toISOString() ?? null,
+      };
+    });
+  }
+
+  async requestReview(ctx: TenantContext, entityKey: string, id: string): Promise<RecordWorkflow> {
+    const userId = this.requireActor(ctx);
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      if (!entity.approvalRequired)
+        throw AppError.badRequest('APPROVAL_NOT_REQUIRED', 'This entity does not require review');
+      const record = await this.findLive(tx, ctx, entity, id);
+      const prior = await tx.recordReview.findUnique({
+        where: { recordId_version: { recordId: id, version: record.version } },
+      });
+      if (prior?.status === 'approved')
+        throw AppError.conflict('ALREADY_APPROVED', 'This version is already approved');
+      await tx.recordReview.upsert({
+        where: { recordId_version: { recordId: id, version: record.version } },
+        create: {
+          tenantId: ctx.tenantId,
+          recordId: id,
+          version: record.version,
+          requestedBy: userId,
+        },
+        update: {
+          status: 'pending',
+          requestedBy: userId,
+          decidedBy: null,
+          decidedAt: null,
+          note: null,
+          createdAt: new Date(),
+        },
+      });
+      await tx.scheduledPublish.deleteMany({ where: { tenantId: ctx.tenantId, recordId: id } });
+      await this.audit.record(tx, ctx, {
+        action: 'record.review_requested',
+        targetType: entity.key,
+        targetId: id,
+      });
+      return this.workflowInTransaction(tx, ctx.tenantId, id, record.version);
+    });
+  }
+
+  async decideReview(
+    ctx: TenantContext,
+    entityKey: string,
+    id: string,
+    decision: 'approved' | 'rejected',
+    note?: string,
+  ): Promise<RecordWorkflow> {
+    const userId = this.requireActor(ctx);
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      const record = await this.findLive(tx, ctx, entity, id);
+      const review = await tx.recordReview.findUnique({
+        where: { recordId_version: { recordId: id, version: record.version } },
+      });
+      if (!review || review.status !== 'pending')
+        throw AppError.conflict(
+          'REVIEW_NOT_PENDING',
+          'There is no pending review for this version',
+        );
+      if (review.requestedBy === userId)
+        throw AppError.forbidden('Reviewers cannot approve or reject their own submission');
+      const now = new Date();
+      await tx.recordReview.update({
+        where: { id: review.id },
+        data: { status: decision, decidedBy: userId, decidedAt: now, note: note?.trim() || null },
+      });
+      await this.audit.record(tx, ctx, {
+        action: decision === 'approved' ? 'record.review_approved' : 'record.review_rejected',
+        targetType: entity.key,
+        targetId: id,
+      });
+      return this.workflowInTransaction(tx, ctx.tenantId, id, record.version);
+    });
+  }
+
+  async schedulePublish(ctx: TenantContext, entityKey: string, id: string, publishAt: Date) {
+    const userId = this.requireActor(ctx);
+    if (!Number.isFinite(publishAt.getTime()) || publishAt.getTime() <= Date.now()) {
+      throw AppError.badRequest('INVALID_PUBLISH_TIME', 'Choose a publication time in the future');
+    }
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      this.assertWritable(entity);
+      const record = await this.findLive(tx, ctx, entity, id);
+      await this.assertApprovedForPublish(tx, ctx, entity, id, record.version);
+      const scheduled = await tx.scheduledPublish.upsert({
+        where: { recordId: id },
+        create: {
+          tenantId: ctx.tenantId,
+          recordId: id,
+          version: record.version,
+          publishAt,
+          createdBy: userId,
+        },
+        update: { version: record.version, publishAt, createdBy: userId, createdAt: new Date() },
+      });
+      await this.audit.record(tx, ctx, {
+        action: 'record.publish_scheduled',
+        targetType: entity.key,
+        targetId: id,
+      });
+      return { publishAt: scheduled.publishAt.toISOString(), version: scheduled.version };
+    });
+  }
+
+  async cancelScheduledPublish(ctx: TenantContext, entityKey: string, id: string): Promise<void> {
+    await this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      await this.findLive(tx, ctx, entity, id);
+      const removed = await tx.scheduledPublish.deleteMany({
+        where: { tenantId: ctx.tenantId, recordId: id },
+      });
+      if (!removed.count) throw AppError.notFound('Scheduled publish');
+      await this.audit.record(tx, ctx, {
+        action: 'record.publish_schedule_cancelled',
+        targetType: entity.key,
+        targetId: id,
+      });
+    });
+  }
+
+  /** Called by the scheduled maintenance command. Each schedule runs in its tenant transaction. */
+  async publishDueSchedules(now = new Date()): Promise<number> {
+    const due = await this.db.system((tx) =>
+      tx.scheduledPublish.findMany({
+        where: { publishAt: { lte: now } },
+        select: { id: true, tenantId: true },
+        orderBy: { publishAt: 'asc' },
+        take: 100,
+      }),
+    );
+    let published = 0;
+    for (const item of due) {
+      const done = await this.db.run(item.tenantId, async (tx) => {
+        const lockRows = await tx.$queryRaw<
+          { locked: boolean }[]
+        >`SELECT pg_try_advisory_xact_lock(hashtext(${item.id})) AS locked`;
+        if (!lockRows[0]?.locked) return false;
+        const schedule = await tx.scheduledPublish.findUnique({ where: { id: item.id } });
+        if (!schedule || schedule.publishAt > now) return false;
+        const record = await tx.record.findFirst({
+          where: { id: schedule.recordId, tenantId: item.tenantId, deletedAt: null },
+        });
+        if (!record || record.version !== schedule.version) {
+          await tx.scheduledPublish.delete({ where: { id: item.id } });
+          return false;
+        }
+        const entity = await tx.entity.findFirst({
+          where: { id: record.entityId, tenantId: item.tenantId },
+          include: { fields: true },
+        });
+        if (!entity) {
+          await tx.scheduledPublish.delete({ where: { id: item.id } });
+          return false;
+        }
+        if (entity.status === 'archived') {
+          await tx.scheduledPublish.delete({ where: { id: item.id } });
+          return false;
+        }
+        const actor: TenantContext = {
+          actor: { type: 'anonymous' },
+          tenantId: item.tenantId,
+          role: 'owner',
+          permissions: new Set(),
+          ip: null,
+        };
+        if (entity.approvalRequired) {
+          const approval = await tx.recordReview.findUnique({
+            where: { recordId_version: { recordId: record.id, version: record.version } },
+          });
+          if (approval?.status !== 'approved') {
+            await tx.scheduledPublish.delete({ where: { id: item.id } });
+            await this.audit.record(tx, actor, {
+              action: 'record.publish_schedule_cancelled',
+              targetType: entity.key,
+              targetId: record.id,
+              metadata: { reason: 'approval_missing' },
+            });
+            return false;
+          }
+        }
+        let data = record.data as RecordData;
+        if (entity.publishField && entity.publishValue !== null) {
+          const { values } = validateRecordInput(
+            entity.fields,
+            { [entity.publishField]: entity.publishValue },
+            { mode: 'update', role: 'owner' },
+          );
+          data = mergeData(data, values);
+        }
+        const result = await tx.record.updateMany({
+          where: {
+            id: record.id,
+            tenantId: item.tenantId,
+            version: record.version,
+            deletedAt: null,
+          },
+          data: {
+            data: data as Prisma.InputJsonObject,
+            publishedData: data as Prisma.InputJsonObject,
+            publishedAt: now,
+            publishedVersion: record.version + 1,
+            version: { increment: 1 },
+            updatedAt: now,
+          },
+        });
+        if (!result.count) return false;
+        await this.createRevision(tx, actor, record.id, record.version + 1, data, 'published');
+        await this.audit.record(tx, actor, {
+          action: 'record.published',
+          targetType: entity.key,
+          targetId: record.id,
+          metadata: { scheduled: true },
+        });
+        await tx.scheduledPublish.delete({ where: { id: item.id } });
+        return true;
+      });
+      if (done) published++;
+    }
+    return published;
   }
 
   /** Removes the anonymous snapshot but keeps the working version intact. */
@@ -410,7 +664,7 @@ export class RecordsService {
       );
       const data = plugin.data;
       await this.relations.validateTargets(tx, ctx, entity, { ...values, ...plugin.values });
-      const publication = this.updatedPublication(entity, previous, data, current);
+      const publication = this.publicationAfterEdit(entity, previous, data, current);
       const now = new Date();
       const updated = await tx.record.updateMany({
         where: { id, tenantId: ctx.tenantId, version: current.version, deletedAt: null },
@@ -561,6 +815,60 @@ export class RecordsService {
     return row;
   }
 
+  private requireActor(ctx: TenantContext): string {
+    if (ctx.actor.type !== 'user')
+      throw AppError.forbidden('This workflow requires a signed-in user');
+    return ctx.actor.userId;
+  }
+
+  private async assertApprovedForPublish(
+    tx: Tx,
+    ctx: TenantContext,
+    entity: EntityWithFields,
+    recordId: string,
+    version: number,
+  ): Promise<void> {
+    if (!entity.approvalRequired) return;
+    const review = await tx.recordReview.findUnique({
+      where: { recordId_version: { recordId, version } },
+    });
+    if (review?.status !== 'approved') {
+      throw AppError.conflict(
+        'APPROVAL_REQUIRED',
+        'This content version must be approved before publishing',
+      );
+    }
+    if (ctx.actor.type === 'user' && review.decidedBy === ctx.actor.userId) {
+      throw AppError.forbidden('The reviewer who approved this version cannot publish it');
+    }
+  }
+
+  private async workflowInTransaction(
+    tx: Tx,
+    tenantId: string,
+    recordId: string,
+    version: number,
+  ): Promise<RecordWorkflow> {
+    const [review, schedule] = await Promise.all([
+      tx.recordReview.findUnique({ where: { recordId_version: { recordId, version } } }),
+      tx.scheduledPublish.findUnique({ where: { recordId } }),
+    ]);
+    return {
+      review: review
+        ? {
+            version: review.version,
+            status: review.status as 'pending' | 'approved' | 'rejected',
+            requestedBy: review.requestedBy,
+            decidedBy: review.decidedBy,
+            note: review.note,
+            createdAt: review.createdAt.toISOString(),
+            decidedAt: review.decidedAt?.toISOString() ?? null,
+          }
+        : null,
+      scheduledPublishAt: schedule?.tenantId === tenantId ? schedule.publishAt.toISOString() : null,
+    };
+  }
+
   toItem(
     entity: EntityWithFields,
     row: RecordRow,
@@ -644,6 +952,25 @@ export class RecordsService {
       at: current.publishedData === null ? null : current.publishedAt,
       version: current.publishedData === null ? null : current.publishedVersion,
     };
+  }
+
+  private publicationAfterEdit(
+    entity: EntityWithFields,
+    previous: RecordData,
+    data: RecordData,
+    current: RecordRow,
+  ) {
+    if (entity.approvalRequired) {
+      return {
+        data:
+          current.publishedData === null
+            ? Prisma.DbNull
+            : (current.publishedData as Prisma.InputJsonObject),
+        at: current.publishedData === null ? null : current.publishedAt,
+        version: current.publishedData === null ? null : current.publishedVersion,
+      };
+    }
+    return this.updatedPublication(entity, previous, data, current);
   }
 
   private selection(

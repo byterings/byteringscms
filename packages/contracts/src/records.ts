@@ -35,6 +35,31 @@ export const recordRevisionSchema = z.object({
 });
 export type RecordRevision = z.infer<typeof recordRevisionSchema>;
 
+export const recordWorkflowSchema = z.object({
+  review: z
+    .object({
+      version: z.number().int(),
+      status: z.enum(['pending', 'approved', 'rejected']),
+      requestedBy: z.string(),
+      decidedBy: z.string().nullable(),
+      note: z.string().nullable(),
+      createdAt: z.string(),
+      decidedAt: z.string().nullable(),
+    })
+    .nullable(),
+  scheduledPublishAt: z.string().nullable(),
+});
+export type RecordWorkflow = z.infer<typeof recordWorkflowSchema>;
+
+export const schedulePublishRequestSchema = z.object({
+  publishAt: z.iso.datetime({ offset: true }),
+});
+export type SchedulePublishRequest = z.infer<typeof schedulePublishRequestSchema>;
+
+export const reviewDecisionRequestSchema = z.object({
+  note: z.string().trim().max(1000).optional(),
+});
+
 const recordData = z.record(z.string().max(63), z.unknown());
 
 export const createRecordRequestSchema = z.object({ data: recordData });
