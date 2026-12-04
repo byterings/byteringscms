@@ -178,6 +178,27 @@ disposable PostgreSQL 17 container, including the restore drill (165 API tests
 passed); all 11 Playwright browser tests passed, including the brand color and
 dark theme preference flow. Remote GitHub Actions remain environment-bound.
 
+## Draft and published record snapshots (2026-12-04)
+
+Records now retain a working `data` value and a separate immutable public
+`published_data` snapshot plus a published-version marker. Editing an already
+published record changes only the working copy; the editor shows **Republish**
+when those versions diverge. Publish replaces the public snapshot and unpublish
+clears it while retaining the working copy. Existing status-field publication
+remains compatible: moving from a non-published status to the configured
+published status publishes the record, and moving away from that status removes
+its snapshot. Entities without a publish status field retain their current
+immediately-live behavior. Public list/get/filter/search/sort, relation
+expansion, and media-reference checks read the snapshot and expose its version
+and publication date, not draft edit metadata.
+
+The additive migration backfills live records for public entities and only
+status-matching records for status-controlled entities, leaving drafts and
+soft-deleted records unpublished. New `POST .../publish` and `POST
+.../unpublish` actions are documented in OpenAPI and exposed in the record
+editor. Format, lint, typecheck, build, all 166 workspace tests (including the
+PostgreSQL restore drill), and all 11 Playwright E2E tests pass.
+
 ---
 
 ## Completed
@@ -234,6 +255,9 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
+- R-1302–R-1307: Revision history, safe rich text, member invitations and
+  recovery, scheduled publishing and approvals, custom roles/localization, and
+  media organization/variants are planned as the next professional CMS work.
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
   compatibility evidence workflow are implemented. The workflow needs a
   tagged GitHub release run before it can provide live evidence.
@@ -267,6 +291,8 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   major before selecting a tested plugin release.
 
 ## Pending
+- R-1302–R-1307: No implementation started yet; sequence follows the completed
+  draft/published snapshot foundation (R-1301).
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.
@@ -291,10 +317,10 @@ and publisher review/signing operations remain pending.
 None.
 
 ## Environment notes (development machine)
-- Native PostgreSQL 17 via `scripts/local-postgres.ps1` (no Docker).
-- PostgreSQL 17 client tools (pg_dump/pg_restore/psql) in
-  `%LOCALAPPDATA%\byterings\pgclient`; set `PG_BIN` to run the restore drill.
-- Workspace checks use Node.js 25.6.1 in this environment. Node.js 24 remains
-  the `.nvmrc` default; package engines accept Node.js 24 and later.
-- PostgreSQL at localhost:5432 and the Docker daemon are not reachable from
-  this execution environment; config-only and package tests are available.
+- Workspace checks use Node.js 25.6.1. Node.js 24 remains the `.nvmrc` default;
+  package engines accept Node.js 24 and later.
+- PostgreSQL-backed tests use a disposable PostgreSQL 17 Docker container on a
+  dedicated port and are stopped after each verification run. No other local
+  database is used by these tests.
+- The Docker daemon and remote GitHub Actions were not exercised for this
+  feature's verification.

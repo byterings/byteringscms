@@ -97,6 +97,28 @@ export class RecordsController {
     return { data: await this.records.restore(requireTenant(ctx), entityKey, id) };
   }
 
+  @Post(':id/publish')
+  @RequirePermissions('records:write')
+  @HttpCode(200)
+  async publish(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return { data: await this.records.publish(requireTenant(ctx), entityKey, id) };
+  }
+
+  @Post(':id/unpublish')
+  @RequirePermissions('records:write')
+  @HttpCode(200)
+  async unpublish(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return { data: await this.records.unpublish(requireTenant(ctx), entityKey, id) };
+  }
+
   @Delete(':id/permanent')
   @RequirePermissions('records:write')
   @HttpCode(204)

@@ -19,6 +19,7 @@ interface RawRecord {
   id: string;
   data: RecordData;
   version: number;
+  published_at: Date;
   created_at: Date;
   updated_at: Date;
 }
@@ -60,10 +61,12 @@ export class PublicService {
         sort: query.sort,
         search: query.search,
         extra: this.publishCondition(entity),
+        dataColumn: 'r.published_data',
       });
       const offset = (query.page - 1) * query.pageSize;
       const rows = await tx.$queryRaw<RawRecord[]>`
-        SELECT r.id, r.data, r.version, r.created_at, r.updated_at
+        SELECT r.id, r.published_data AS data, r.published_version AS version,
+               r.published_at, r.created_at, r.published_at AS updated_at
         FROM records r WHERE ${where} ORDER BY ${orderBy}
         LIMIT ${query.pageSize} OFFSET ${offset}`;
       const [count] = await tx.$queryRaw<{ total: number }[]>`
@@ -107,7 +110,7 @@ export class PublicService {
             Prisma.sql`r.tenant_id = ${tenantId}::uuid`,
             Prisma.sql`r.entity_id = ${entity.id}::uuid`,
             Prisma.sql`r.deleted_at IS NULL`,
-            Prisma.sql`(r.data ->> ${field.key}::text = ${mediaId}::text OR jsonb_exists(r.data -> ${field.key}::text, ${mediaId}::text))`,
+            Prisma.sql`(r.published_data ->> ${field.key}::text = ${mediaId}::text OR jsonb_exists(r.published_data -> ${field.key}::text, ${mediaId}::text))`,
             ...this.publishCondition(entity),
           ];
           const [hit] = await tx.$queryRaw<{ n: number }[]>`
@@ -147,8 +150,8 @@ export class PublicService {
   }
 
   private publishCondition(entity: EntityWithFields): Prisma.Sql[] {
-    if (!entity.publishField || entity.publishValue === null) return [];
-    return [Prisma.sql`(r.data ->> ${entity.publishField}::text) = ${entity.publishValue}::text`];
+    void entity;
+    return [Prisma.sql`r.published_data IS NOT NULL`];
   }
 
   private async findPublished(
@@ -165,7 +168,8 @@ export class PublicService {
       ...this.publishCondition(entity),
     ];
     const [row] = await tx.$queryRaw<RawRecord[]>`
-      SELECT r.id, r.data, r.version, r.created_at, r.updated_at
+      SELECT r.id, r.published_data AS data, r.published_version AS version,
+             r.published_at, r.created_at, r.published_at AS updated_at
       FROM records r WHERE ${Prisma.join(conditions, ' AND ')}`;
     return row ?? null;
   }
@@ -199,6 +203,8 @@ export class PublicService {
       createdBy: null,
       updatedBy: null,
       deletedAt: null,
+      publishedAt: row.published_at?.toISOString() ?? null,
+      publishedVersion: row.version,
     };
   }
 
@@ -241,7 +247,8 @@ export class PublicService {
           ...this.publishCondition(target),
         ];
         const rows = await tx.$queryRaw<RawRecord[]>`
-          SELECT r.id, r.data, r.version, r.created_at, r.updated_at
+          SELECT r.id, r.published_data AS data, r.published_version AS version,
+                 r.published_at, r.created_at, r.published_at AS updated_at
           FROM records r WHERE ${Prisma.join(conditions, ' AND ')}`;
         for (const row of rows) byId.set(row.id, this.toItem(target, row));
       }

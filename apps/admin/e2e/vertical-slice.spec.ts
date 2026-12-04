@@ -327,6 +327,22 @@ test.describe.serial('vertical slice', () => {
     expect(list.status()).toBe(200);
     const article = (await list.json()).data[0];
     expect(article.data).toMatchObject({ title: 'Launch day', status: 'published' });
+    expect(article.publishedAt).toBeTruthy();
+
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Working launch day');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+    const unchanged = await anonymous.get('/api/v1/public/tenant-b/entities/article/records', {
+      params: { 'filter[slug]': 'launch-day' },
+    });
+    expect((await unchanged.json()).data[0].data.title).toBe('Launch day');
+    await page.getByRole('button', { name: 'Republish', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+    const refreshed = await anonymous.get('/api/v1/public/tenant-b/entities/article/records', {
+      params: { 'filter[slug]': 'launch-day' },
+    });
+    expect((await refreshed.json()).data[0].data.title).toBe('Working launch day');
+
     const media = await anonymous.get(
       `/api/v1/public/tenant-b/media/${article.data.coverImage}/file`,
     );

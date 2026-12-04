@@ -9,7 +9,7 @@ import {
   roleAtLeast,
   type UpdateRecordRequest,
 } from '@byterings-dev/contracts';
-import { type Field, type Prisma } from '@prisma/client';
+import { Prisma, type Field } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/app-error';
 import { actorId, type TenantContext } from '../common/request-context';
@@ -38,6 +38,9 @@ interface RawRecord {
   created_by: string | null;
   updated_by: string | null;
   deleted_at: Date | null;
+  published_data: unknown;
+  published_at: Date | null;
+  published_version: number | null;
 }
 
 interface RecordRow {
@@ -49,6 +52,9 @@ interface RecordRow {
   createdById: string | null;
   updatedById: string | null;
   deletedAt: Date | null;
+  publishedData: unknown;
+  publishedAt: Date | null;
+  publishedVersion: number | null;
 }
 
 function fromRaw(raw: RawRecord): RecordRow {
@@ -61,6 +67,9 @@ function fromRaw(raw: RawRecord): RecordRow {
     createdById: raw.created_by,
     updatedById: raw.updated_by,
     deletedAt: raw.deleted_at,
+    publishedData: raw.published_data,
+    publishedAt: raw.published_at,
+    publishedVersion: raw.published_version,
   };
 }
 
@@ -102,7 +111,7 @@ export class RecordsService {
       });
       const offset = (query.page - 1) * query.pageSize;
       const rows = await tx.$queryRaw<RawRecord[]>`
-        SELECT r.id, r.data, r.version, r.created_at, r.updated_at,
+        SELECT r.id, r.data, r.published_data, r.published_at, r.published_version, r.version, r.created_at, r.updated_at,
                r.created_by, r.updated_by, r.deleted_at
         FROM records r
         WHERE ${where}
@@ -158,6 +167,11 @@ export class RecordsService {
           tenantId: ctx.tenantId,
           entityId: entity.id,
           data: data as Prisma.InputJsonObject,
+          publishedData: this.isPublished(entity, data)
+            ? (data as Prisma.InputJsonObject)
+            : Prisma.DbNull,
+          publishedAt: this.isPublished(entity, data) ? new Date() : null,
+          publishedVersion: this.isPublished(entity, data) ? 1 : null,
           createdById: actorId(ctx),
           updatedById: actorId(ctx),
         },
@@ -208,11 +222,15 @@ export class RecordsService {
         previous,
       );
       const data = plugin.data;
+      const published = this.updatedPublication(entity, previous, data, current);
       await this.relations.validateTargets(tx, ctx, entity, { ...values, ...plugin.values });
       const result = await tx.record.updateMany({
         where: { id, tenantId: ctx.tenantId, version: current.version, deletedAt: null },
         data: {
           data: data as Prisma.InputJsonObject,
+          publishedData: published.data,
+          publishedAt: published.at,
+          publishedVersion: published.version,
           version: { increment: 1 },
           updatedById: actorId(ctx),
           updatedAt: new Date(),
@@ -236,6 +254,72 @@ export class RecordsService {
       data: result.data,
     });
     return result.item;
+  }
+
+  /** Publishes the current working version as the anonymous API snapshot. */
+  async publish(ctx: TenantContext, entityKey: string, id: string): Promise<RecordItem> {
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      this.assertWritable(entity);
+      const current = await this.findLive(tx, ctx, entity, id);
+      let data = current.data as RecordData;
+      if (entity.publishField && entity.publishValue !== null) {
+        const { values } = validateRecordInput(
+          entity.fields,
+          { [entity.publishField]: entity.publishValue },
+          { mode: 'update', role: ctx.role },
+        );
+        data = mergeData(data, values);
+      }
+      const publishedAt = new Date();
+      const result = await tx.record.updateMany({
+        where: { id, tenantId: ctx.tenantId, version: current.version, deletedAt: null },
+        data: {
+          data: data as Prisma.InputJsonObject,
+          publishedData: data as Prisma.InputJsonObject,
+          publishedAt,
+          publishedVersion: current.version + 1,
+          version: { increment: 1 },
+          updatedById: actorId(ctx),
+          updatedAt: publishedAt,
+        },
+      });
+      if (!result.count) throw this.versionConflict(current.version);
+      await this.audit.record(tx, ctx, {
+        action: 'record.published',
+        targetType: entity.key,
+        targetId: id,
+      });
+      return this.toItem(entity, await this.findLive(tx, ctx, entity, id), ctx);
+    });
+  }
+
+  /** Removes the anonymous snapshot but keeps the working version intact. */
+  async unpublish(ctx: TenantContext, entityKey: string, id: string): Promise<RecordItem> {
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      this.assertWritable(entity);
+      const current = await this.findLive(tx, ctx, entity, id);
+      const now = new Date();
+      const result = await tx.record.updateMany({
+        where: { id, tenantId: ctx.tenantId, version: current.version, deletedAt: null },
+        data: {
+          publishedData: Prisma.DbNull,
+          publishedAt: null,
+          publishedVersion: null,
+          version: { increment: 1 },
+          updatedById: actorId(ctx),
+          updatedAt: now,
+        },
+      });
+      if (!result.count) throw this.versionConflict(current.version);
+      await this.audit.record(tx, ctx, {
+        action: 'record.unpublished',
+        targetType: entity.key,
+        targetId: id,
+      });
+      return this.toItem(entity, await this.findLive(tx, ctx, entity, id), ctx);
+    });
   }
 
   /** Soft delete (ADR-015). Releases unique values. */
@@ -345,6 +429,49 @@ export class RecordsService {
       createdBy: row.createdById,
       updatedBy: row.updatedById,
       deletedAt: row.deletedAt?.toISOString() ?? null,
+      publishedAt: row.publishedAt?.toISOString() ?? null,
+      publishedVersion: row.publishedVersion,
+    };
+  }
+
+  private isPublished(entity: EntityWithFields, data: RecordData): boolean {
+    return (
+      !entity.publishField ||
+      (entity.publishValue !== null && data[entity.publishField] === entity.publishValue)
+    );
+  }
+
+  private updatedPublication(
+    entity: EntityWithFields,
+    previous: RecordData,
+    next: RecordData,
+    current: RecordRow,
+  ): {
+    data: Prisma.InputJsonObject | typeof Prisma.DbNull;
+    at: Date | null;
+    version: number | null;
+  } {
+    if (!this.isPublished(entity, next)) return { data: Prisma.DbNull, at: null, version: null };
+    // Entities without a status field retain their existing live-update behavior.
+    if (!entity.publishField) {
+      return {
+        data: next as Prisma.InputJsonObject,
+        at: new Date(),
+        version: current.version + 1,
+      };
+    }
+    // A draft becoming published is immediately visible, preserving the existing
+    // status-field workflow. Subsequent edits remain drafts until republished.
+    if (!this.isPublished(entity, previous)) {
+      return { data: next as Prisma.InputJsonObject, at: new Date(), version: current.version + 1 };
+    }
+    return {
+      data:
+        current.publishedData === null
+          ? Prisma.DbNull
+          : (current.publishedData as Prisma.InputJsonObject),
+      at: current.publishedData === null ? null : current.publishedAt,
+      version: current.publishedData === null ? null : current.publishedVersion,
     };
   }
 

@@ -11,6 +11,8 @@ export const recordSchema = z.object({
   createdBy: z.string().nullable(),
   updatedBy: z.string().nullable(),
   deletedAt: z.string().nullable(),
+  publishedAt: z.string().nullable().optional(),
+  publishedVersion: z.number().int().nullable().optional(),
 });
 export type RecordItem = z.infer<typeof recordSchema>;
 

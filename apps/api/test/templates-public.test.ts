@@ -147,6 +147,40 @@ describe('CMS template and public API', () => {
       expect(trash.body.meta.total).toBe(1);
     });
 
+    it('keeps published snapshots stable until republished and supports explicit unpublishing', async () => {
+      const article = (await pub('/entities/article/records').expect(200)).body.data[0];
+      expect(article.publishedAt).toBeTruthy();
+      const edited = await send('patch', `/entities/article/records/${article.id}`, {
+        data: { title: 'Working title' },
+      }).expect(200);
+      expect(edited.body.data.publishedVersion).toBeLessThan(edited.body.data.version);
+
+      const stillPublished = await pub(`/entities/article/records/${article.id}`).expect(200);
+      expect(stillPublished.body.data.data.title, JSON.stringify(stillPublished.body)).toBe(
+        'Hello, world',
+      );
+      expect(stillPublished.body.data.version).toBe(article.version);
+
+      const published = await send(
+        'post',
+        `/entities/article/records/${article.id}/publish`,
+        {},
+      ).expect(200);
+      expect(published.body.data.publishedAt).toBeTruthy();
+      expect(published.body.data.publishedVersion).toBe(published.body.data.version);
+      expect(
+        (await pub(`/entities/article/records/${article.id}`).expect(200)).body.data.data.title,
+      ).toBe('Working title');
+
+      await send('post', `/entities/article/records/${article.id}/unpublish`, {}).expect(200);
+      await pub(`/entities/article/records/${article.id}`).expect(404);
+      expect(
+        (await owner.agent.get(`/api/v1/entities/article/records/${article.id}`).expect(200)).body
+          .data.data.title,
+      ).toBe('Working title');
+      await send('post', `/entities/article/records/${article.id}/publish`, {}).expect(200);
+    });
+
     it('returns 404 for non-public entities, unknown tenants and drafts after unpublishing', async () => {
       await send('post', '/admin/entities', {
         key: 'secret',
@@ -181,6 +215,7 @@ describe('CMS template and public API', () => {
       await send('patch', `/entities/article/records/${published.id}`, {
         data: { coverImage: cover.id },
       }).expect(200);
+      await send('post', `/entities/article/records/${published.id}/publish`, {}).expect(200);
 
       const file = await pub(`/media/${cover.id}/file`).buffer(true).expect(200);
       expect(file.headers['content-type']).toBe('image/png');

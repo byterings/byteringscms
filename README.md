@@ -461,6 +461,15 @@ Keep these concepts separate:
 Do not expose drafts, private fields, internal tenant configuration, or
 metadata management through public routes.
 
+For entities configured with a publish field, the Admin Studio keeps edits to
+published records private until **Publish** is selected. **Unpublish** removes
+the public snapshot but keeps the working record. Status changes into or out of
+the configured published value continue to publish or unpublish automatically.
+The API also exposes `POST /api/v1/entities/{entityKey}/records/{id}/publish`
+and `POST /api/v1/entities/{entityKey}/records/{id}/unpublish`. Public API
+reads, relation expansion, and media visibility use the last published
+snapshot. See [ADR-030](docs/decisions/030-record-publication-snapshots.md).
+
 ### API standards
 
 -   Version routes (`/api/v1`).

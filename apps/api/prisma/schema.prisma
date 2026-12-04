@@ -209,6 +209,10 @@ model Record {
   tenantId    String    @map("tenant_id") @db.Uuid
   entityId    String    @map("entity_id") @db.Uuid
   data        Json      @default("{}")
+  /// Public immutable snapshot; edits to the working data do not change it.
+  publishedData Json?   @map("published_data")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  publishedVersion Int? @map("published_version")
   version     Int       @default(1)
   createdById String?   @map("created_by")
   updatedById String?   @map("updated_by")

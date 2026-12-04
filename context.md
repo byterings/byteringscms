@@ -18,7 +18,9 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
 - **Frontend:** Next.js Admin Studio (`apps/admin`), a client of the same
   API. Customer frontends are independent and use the API/SDK.
 - **Database:** PostgreSQL. Relational tables for system data; JSONB
-  `records.data` for metadata-managed values. Prisma for schema/migrations.
+  `records.data` for working metadata-managed values and
+  `records.published_data` for the immutable public snapshot, with a separate
+  snapshot version and publication time. Prisma for schema/migrations.
 - **Shared contracts:** `packages/contracts` — Zod schemas and types used
   by API, Admin Studio and SDK.
 - **Lifecycle tooling:** `packages/cli` is the operator/developer CLI. Its
@@ -67,7 +69,7 @@ docs/decisions      ADRs
 | records | Generic record CRUD, validation, querying (ADR-015/019/021) |
 | relations | Record links and expansion (ADR-022) |
 | media | Storage drivers and uploads (ADR-023) |
-| public-api | Anonymous read of public content (ADR-025) |
+| public-api | Anonymous reads of published snapshots for public content (ADR-025, ADR-030) |
 | templates | Template install/upgrade (ADR-026) |
 | plugins | Trusted plugin hooks |
 | release metadata | Supported runtime/platform/plugin combinations and CI evidence |

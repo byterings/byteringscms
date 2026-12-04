@@ -9,7 +9,7 @@ Open decision §20.12.
 
 ## Decision
 
-Anonymous reads are allowed only for entities with `publicRead=true`. If the entity defines a publish field, only records whose value equals the published value are returned. Only fields marked `isPublic` are serialized. Responses are rate limited and sent with short `Cache-Control`.
+Anonymous reads are allowed only for entities with `publicRead=true`. Only records with a published snapshot are returned, and only fields marked `isPublic` are serialized. Responses are rate limited and sent with short `Cache-Control`. Snapshot lifecycle and upgrade compatibility are defined in [ADR-030](030-record-publication-snapshots.md).
 
 ## Consequences
 

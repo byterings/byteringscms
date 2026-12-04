@@ -24,6 +24,8 @@ export interface RecordQueryInput {
   sort?: string;
   search?: string;
   deleted?: boolean;
+  /** Internal trusted JSONB source for anonymous published snapshots. */
+  dataColumn?: 'r.data' | 'r.published_data';
   /** Additional trusted conditions (e.g. the public publish rule). */
   extra?: Prisma.Sql[];
 }
@@ -60,19 +62,24 @@ function invalidFilter(message: string, path: string): AppError {
 }
 
 /** Text value of a field: data ->> key. */
-function textExpr(key: string): Prisma.Sql {
-  return Prisma.sql`(r.data ->> ${key}::text)`;
+function textExpr(key: string, dataColumn: 'r.data' | 'r.published_data' = 'r.data'): Prisma.Sql {
+  return dataColumn === 'r.published_data'
+    ? Prisma.sql`(r.published_data ->> ${key}::text)`
+    : Prisma.sql`(r.data ->> ${key}::text)`;
 }
 
-function valueExpr(field: QueryField): Prisma.Sql {
+function valueExpr(
+  field: QueryField,
+  dataColumn: 'r.data' | 'r.published_data' = 'r.data',
+): Prisma.Sql {
   switch (field.type) {
     case 'integer':
     case 'decimal':
-      return Prisma.sql`(r.data ->> ${field.key}::text)::numeric`;
+      return Prisma.sql`(${dataColumn === 'r.published_data' ? Prisma.sql`r.published_data` : Prisma.sql`r.data`} ->> ${field.key}::text)::numeric`;
     case 'boolean':
-      return Prisma.sql`(r.data ->> ${field.key}::text)::boolean`;
+      return Prisma.sql`(${dataColumn === 'r.published_data' ? Prisma.sql`r.published_data` : Prisma.sql`r.data`} ->> ${field.key}::text)::boolean`;
     default:
-      return textExpr(field.key);
+      return textExpr(field.key, dataColumn);
   }
 }
 
@@ -172,6 +179,7 @@ function fieldCondition(
   op: FilterOperator,
   raw: unknown,
   path: string,
+  dataColumn: 'r.data' | 'r.published_data',
 ): Prisma.Sql {
   const info = FIELD_TYPE_INFO[field.type];
   if (!info.operators.includes(op)) {
@@ -187,29 +195,35 @@ function fieldCondition(
       if (raw !== 'true' && raw !== 'false') throw invalidFilter('Expected true or false', path);
       // Null values are never stored, so "null" means "key absent".
       return raw === 'true'
-        ? Prisma.sql`NOT jsonb_exists(r.data, ${field.key}::text)`
-        : Prisma.sql`jsonb_exists(r.data, ${field.key}::text)`;
+        ? dataColumn === 'r.published_data'
+          ? Prisma.sql`NOT jsonb_exists(r.published_data, ${field.key}::text)`
+          : Prisma.sql`NOT jsonb_exists(r.data, ${field.key}::text)`
+        : dataColumn === 'r.published_data'
+          ? Prisma.sql`jsonb_exists(r.published_data, ${field.key}::text)`
+          : Prisma.sql`jsonb_exists(r.data, ${field.key}::text)`;
     }
     case 'contains': {
       if (many) {
         const elementType = field.type === 'multiselect' ? 'text' : 'uuid';
-        return Prisma.sql`jsonb_exists(r.data -> ${field.key}::text, ${parseValue(elementType, raw, path)})`;
+        return dataColumn === 'r.published_data'
+          ? Prisma.sql`jsonb_exists(r.published_data -> ${field.key}::text, ${parseValue(elementType, raw, path)})`
+          : Prisma.sql`jsonb_exists(r.data -> ${field.key}::text, ${parseValue(elementType, raw, path)})`;
       }
       if (field.type === 'relation') throw invalidFilter('Use eq for single relations', path);
       if (typeof raw !== 'string') throw invalidFilter('Filter values must be strings', path);
-      return Prisma.sql`${textExpr(field.key)} ILIKE ${`%${escapeLike(raw)}%`} ESCAPE '\\'`;
+      return Prisma.sql`${textExpr(field.key, dataColumn)} ILIKE ${`%${escapeLike(raw)}%`} ESCAPE '\\'`;
     }
     case 'startsWith': {
       if (typeof raw !== 'string') throw invalidFilter('Filter values must be strings', path);
-      return Prisma.sql`${textExpr(field.key)} ILIKE ${`${escapeLike(raw)}%`} ESCAPE '\\'`;
+      return Prisma.sql`${textExpr(field.key, dataColumn)} ILIKE ${`${escapeLike(raw)}%`} ESCAPE '\\'`;
     }
     case 'in': {
       const values = listValues(raw, path).map((v) => parseValue(field.type, v, path));
-      return Prisma.sql`${valueExpr(field)} IN (${Prisma.join(values)})`;
+      return Prisma.sql`${valueExpr(field, dataColumn)} IN (${Prisma.join(values)})`;
     }
     case 'eq':
       if (many) throw invalidFilter('Use contains for multi-value fields', path);
-      return comparison(valueExpr(field), op, parseValue(field.type, raw, path));
+      return comparison(valueExpr(field, dataColumn), op, parseValue(field.type, raw, path));
     default:
       return comparison(valueExpr(field), op, parseValue(field.type, raw, path));
   }
@@ -235,7 +249,7 @@ function buildFilters(input: RecordQueryInput): Prisma.Sql[] {
       }
       const field = byKey.get(key);
       if (!field) throw invalidFilter(`Unknown or unreadable field "${key}"`, path);
-      conditions.push(fieldCondition(field, op, raw, path));
+      conditions.push(fieldCondition(field, op, raw, path, input.dataColumn ?? 'r.data'));
     }
   }
   return conditions;
@@ -246,7 +260,10 @@ function buildSearch(input: RecordQueryInput): Prisma.Sql | null {
   const textFields = input.fields.filter((f) => f.type === 'text');
   if (textFields.length === 0) return null;
   const pattern = `%${escapeLike(input.search)}%`;
-  const ors = textFields.map((f) => Prisma.sql`${textExpr(f.key)} ILIKE ${pattern} ESCAPE '\\'`);
+  const ors = textFields.map(
+    (f) =>
+      Prisma.sql`${textExpr(f.key, input.dataColumn ?? 'r.data')} ILIKE ${pattern} ESCAPE '\\'`,
+  );
   return Prisma.sql`(${Prisma.join(ors, ' OR ')})`;
 }
 
@@ -274,7 +291,9 @@ function buildOrderBy(input: RecordQueryInput): Prisma.Sql {
         { path: 'sort', message: `Unknown, unreadable or unsortable field "${key}"` },
       ]);
     }
-    parts.push(Prisma.sql`${valueExpr(field)} ${direction} NULLS LAST`);
+    parts.push(
+      Prisma.sql`${valueExpr(field, input.dataColumn ?? 'r.data')} ${direction} NULLS LAST`,
+    );
   }
   if (parts.length === 0) parts.push(Prisma.sql`r.created_at DESC`);
   parts.push(Prisma.sql`r.id ASC`);

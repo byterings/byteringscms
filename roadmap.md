@@ -148,3 +148,15 @@ compatibility use `R-11xx` and `R-12xx`.
 | R-1201 | Static registry format and client | Discover releases and compatibility evidence without runtime registry dependency | Medium | done |
 | R-1202 | Marketplace experience | Browse/search plugins, inspect publisher/capabilities/test evidence, link to install | Medium | in-progress |
 | R-1203 | Publisher and review operations | Define identity, submission, moderation, signing-key, takedown and disclosure policies | High | pending |
+
+## Phase 13 — Professional CMS workflows
+
+| ID | Title | Description | Priority | Status |
+| -- | ----- | ----------- | -------- | ------ |
+| R-1301 | Draft and published snapshots | Keep working edits private until publish; unpublish without deleting working content; preserve live content during migration | High | done |
+| R-1302 | Record revision history | Capture content revisions, compare versions and restore a prior revision with audit history | High | pending |
+| R-1303 | Rich text and structured content | Provide safe rich-text and structured fields with server-side sanitization and typed editing | High | pending |
+| R-1304 | Member invitations and account recovery | Invite users by expiring single-use tokens and recover passwords without exposing account state | High | pending |
+| R-1305 | Scheduled publishing and approvals | Schedule publication and add configurable review/approval transitions with audit events | Medium | pending |
+| R-1306 | Custom roles and localization | Let owners define scoped role permissions and configure tenant locale/timezone conventions | Medium | pending |
+| R-1307 | Media organization and variants | Add folders/tags, responsive variants and predictable cleanup for media references | Medium | pending |
