@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadReleaseSupport } from './lifecycle';
 import { installLocalPlugin, listLockedPlugins, verifyLockedPlugins } from './plugins';
 
 const roots: string[] = [];
@@ -103,8 +104,9 @@ describe('trusted local plugin lifecycle', () => {
     const source = await tempDir('bytecontent-plugin-source-');
     await mkdir(join(root, 'plugins'));
     await createPlugin(source, '1.0.0', 'first', { platform: { minVersion: '0.2.0' } });
+    const support = await loadReleaseSupport();
     await expect(installLocalPlugin(root, source, false, async () => true)).rejects.toThrow(
-      'not 0.1.3',
+      `not ${support.platformVersion}`,
     );
     await rm(source, { recursive: true, force: true });
     await createPlugin(source, '1.0.0', 'first', { dependencies: { 'some-package': '1.0.0' } });

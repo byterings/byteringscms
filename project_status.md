@@ -426,5 +426,21 @@ None.
 - PostgreSQL-backed tests use a disposable PostgreSQL 17 Docker container on a
   dedicated port and are stopped after each verification run. No other local
   database is used by these tests.
-- The Docker daemon and remote GitHub Actions were not exercised for this
-  feature's verification.
+- Remote GitHub Actions have not yet been exercised for the v0.1.4 release.
+
+## v0.1.4 release verification (2026-12-04)
+
+Prepared the platform, CLI, SDK, contracts, installer, Docker image defaults,
+environment examples, and standalone installer templates for `0.1.4`. The CLI
+plugin compatibility test now reads the active platform version from release
+metadata so later version bumps do not leave a stale assertion behind.
+
+Local release checks passed on Node.js 24.23.0 and 25.6.1 against PostgreSQL
+17: formatting, lint, typecheck, build, isolated plugin tests, workspace tests,
+and all 14 Playwright E2E tests. The PostgreSQL backup/restore drill passed
+separately using PostgreSQL 18 client tools against the disposable PostgreSQL
+17 server. Release-version and standalone installer asset checks passed.
+Production and loopback-local Docker Compose stacks both built from source,
+reached API readiness, and loaded `cms-publishing@1.0.0`; their disposable
+containers and volumes were removed after verification. The tagged GitHub
+Actions compatibility and image publication run remains pending.
