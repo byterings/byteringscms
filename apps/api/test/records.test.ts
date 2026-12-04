@@ -131,6 +131,11 @@ describe('record engine', () => {
       expect(trash.body.data[0]).toMatchObject({ id: recordId, deletedAt: expect.any(String) });
       await send(owner, 'post', `${R}/${recordId}/restore`).expect(200);
       await owner.agent.get(`${R}/${recordId}`).expect(200);
+      const history = await owner.agent.get(`${R}/${recordId}/revisions`).expect(200);
+      expect(history.body.data.slice(0, 2)).toEqual([
+        expect.objectContaining({ version: 4, action: 'restored' }),
+        expect.objectContaining({ version: 3, action: 'deleted' }),
+      ]);
       await send(owner, 'delete', `${R}/${recordId}/permanent`).expect(404);
       await send(owner, 'delete', `${R}/${recordId}`).expect(204);
       await send(owner, 'delete', `${R}/${recordId}/permanent`).expect(204);
@@ -165,6 +170,53 @@ describe('record engine', () => {
       await owner.agent.get('/api/v1/entities/unknown/records').expect(404);
       await owner.agent.get(`${R}/00000000-0000-4000-8000-000000000000`).expect(404);
       await owner.agent.get('/api/v1/entities/Bad Key!/records').expect(422);
+    });
+  });
+
+  describe('revision history', () => {
+    it('lists snapshots and restores an old version as a new version', async () => {
+      const created = await send(owner, 'post', R, {
+        data: { name: 'Original desk', price: 10, cost: 4 },
+      }).expect(201);
+      const id = created.body.data.id as string;
+      await send(owner, 'patch', `${R}/${id}`, {
+        data: { name: 'Renamed desk', price: 12 },
+      }).expect(200);
+
+      const history = await owner.agent.get(`${R}/${id}/revisions`).expect(200);
+      expect(history.body.meta.total).toBe(2);
+      expect(history.body.data).toEqual([
+        expect.objectContaining({
+          version: 2,
+          action: 'updated',
+          data: expect.objectContaining({ name: 'Renamed desk', price: '12.00' }),
+        }),
+        expect.objectContaining({
+          version: 1,
+          action: 'created',
+          data: expect.objectContaining({ name: 'Original desk', price: '10.00' }),
+        }),
+      ]);
+
+      const viewer = await login(server, await seedMember(tenantId, 'viewer'));
+      const viewerHistory = await viewer.agent.get(`${R}/${id}/revisions`).expect(200);
+      expect(viewerHistory.body.data[0].data).not.toHaveProperty('cost');
+      await viewer.agent
+        .post(`${R}/${id}/revisions/1/restore`)
+        .set('x-csrf-token', viewer.csrf)
+        .expect(403);
+
+      const restored = await send(owner, 'post', `${R}/${id}/revisions/1/restore`).expect(200);
+      expect(restored.body.data).toMatchObject({
+        version: 3,
+        data: { name: 'Original desk', price: '10.00', cost: '4.00' },
+      });
+      const nextHistory = await owner.agent.get(`${R}/${id}/revisions`).expect(200);
+      expect(nextHistory.body.data[0]).toMatchObject({
+        version: 3,
+        action: 'restored',
+        data: { name: 'Original desk', price: '10.00' },
+      });
     });
   });
 

@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { isDeepStrictEqual } from 'node:util';
 import {
   type CreateRecordRequest,
   type FieldType,
@@ -6,6 +7,7 @@ import {
   type RecordGetQuery,
   type RecordItem,
   type RecordListQuery,
+  type RecordRevision,
   roleAtLeast,
   type UpdateRecordRequest,
 } from '@byterings-dev/contracts';
@@ -176,6 +178,7 @@ export class RecordsService {
           updatedById: actorId(ctx),
         },
       });
+      await this.createRevision(tx, ctx, row.id, row.version, data, 'created');
       await this.syncUnique(tx, ctx, entity.fields, row.id, data);
       await this.relations.syncLinks(tx, ctx, entity, row.id, data);
       await this.audit.record(tx, ctx, {
@@ -237,6 +240,7 @@ export class RecordsService {
         },
       });
       if (result.count === 0) throw this.versionConflict(current.version);
+      await this.createRevision(tx, ctx, id, current.version + 1, data, 'updated');
       await this.syncUnique(tx, ctx, entity.fields, id, data);
       await this.relations.syncLinks(tx, ctx, entity, id, data);
       await this.audit.record(tx, ctx, {
@@ -285,6 +289,7 @@ export class RecordsService {
         },
       });
       if (!result.count) throw this.versionConflict(current.version);
+      await this.createRevision(tx, ctx, id, current.version + 1, data, 'published');
       await this.audit.record(tx, ctx, {
         action: 'record.published',
         targetType: entity.key,
@@ -313,6 +318,14 @@ export class RecordsService {
         },
       });
       if (!result.count) throw this.versionConflict(current.version);
+      await this.createRevision(
+        tx,
+        ctx,
+        id,
+        current.version + 1,
+        current.data as RecordData,
+        'unpublished',
+      );
       await this.audit.record(tx, ctx, {
         action: 'record.unpublished',
         targetType: entity.key,
@@ -322,16 +335,146 @@ export class RecordsService {
     });
   }
 
+  async listRevisions(
+    ctx: TenantContext,
+    entityKey: string,
+    id: string,
+    query: RecordListQuery,
+  ): Promise<{ data: RecordRevision[]; meta: ReturnType<typeof pageMeta> }> {
+    return this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      await this.findLive(tx, ctx, entity, id);
+      const offset = (query.page - 1) * query.pageSize;
+      const [rows, total] = await Promise.all([
+        tx.recordRevision.findMany({
+          where: { tenantId: ctx.tenantId, recordId: id },
+          orderBy: { version: 'desc' },
+          skip: offset,
+          take: query.pageSize,
+        }),
+        tx.recordRevision.count({ where: { tenantId: ctx.tenantId, recordId: id } }),
+      ]);
+      const readable = new Set(
+        entity.fields.filter((field) => canRead(field, ctx.role)).map((field) => field.key),
+      );
+      return {
+        data: rows.map((row) => {
+          const data = serializeData(entity.fields, row.data as RecordData, ctx.role);
+          return {
+            id: row.id,
+            version: row.version,
+            data: Object.fromEntries(Object.entries(data).filter(([key]) => readable.has(key))),
+            action: row.action as RecordRevision['action'],
+            createdBy: row.createdById,
+            createdAt: row.createdAt.toISOString(),
+          };
+        }),
+        meta: pageMeta(query, total),
+      };
+    });
+  }
+
+  async restoreRevision(
+    ctx: TenantContext,
+    entityKey: string,
+    id: string,
+    revisionVersion: number,
+  ): Promise<RecordItem> {
+    const result = await this.db.run(ctx.tenantId, async (tx) => {
+      const entity = await this.loadEntity(tx, ctx, entityKey);
+      this.assertWritable(entity);
+      const current = await this.findLive(tx, ctx, entity, id);
+      const revision = await tx.recordRevision.findFirst({
+        where: { tenantId: ctx.tenantId, recordId: id, version: revisionVersion },
+      });
+      if (!revision) throw AppError.notFound('Record revision');
+      const previous = current.data as RecordData;
+      const target = revision.data as RecordData;
+      const input: RecordData = {};
+      for (const key of new Set([...Object.keys(previous), ...Object.keys(target)])) {
+        if (JSON.stringify(previous[key] ?? null) !== JSON.stringify(target[key] ?? null)) {
+          input[key] = target[key] ?? null;
+        }
+      }
+      const { values } = validateRecordInput(entity.fields, input, {
+        mode: 'update',
+        role: ctx.role,
+      });
+      const plugin = await this.applyPlugins(
+        tx,
+        ctx,
+        entity,
+        'record.beforeUpdate',
+        mergeData(previous, values),
+        previous,
+      );
+      const data = plugin.data;
+      await this.relations.validateTargets(tx, ctx, entity, { ...values, ...plugin.values });
+      const publication = this.updatedPublication(entity, previous, data, current);
+      const now = new Date();
+      const updated = await tx.record.updateMany({
+        where: { id, tenantId: ctx.tenantId, version: current.version, deletedAt: null },
+        data: {
+          data: data as Prisma.InputJsonObject,
+          publishedData: publication.data,
+          publishedAt: publication.at,
+          publishedVersion: publication.version,
+          version: { increment: 1 },
+          updatedById: actorId(ctx),
+          updatedAt: now,
+        },
+      });
+      if (!updated.count) throw this.versionConflict(current.version);
+      await this.syncUnique(tx, ctx, entity.fields, id, data);
+      await this.relations.syncLinks(tx, ctx, entity, id, data);
+      await this.createRevision(tx, ctx, id, current.version + 1, data, 'restored');
+      await this.audit.record(tx, ctx, {
+        action: 'record.revision_restored',
+        targetType: entity.key,
+        targetId: id,
+        metadata: { fromVersion: revision.version, toVersion: current.version + 1 },
+      });
+      return { item: this.toItem(entity, await this.findLive(tx, ctx, entity, id), ctx), data };
+    });
+    void this.plugins.runAfter(ctx.tenantId, 'record.afterUpdate', {
+      tenantId: ctx.tenantId,
+      entity: entityKey,
+      recordId: id,
+      data: result.data,
+    });
+    return result.item;
+  }
+
   /** Soft delete (ADR-015). Releases unique values. */
   async remove(ctx: TenantContext, entityKey: string, id: string): Promise<void> {
     const data = await this.db.run(ctx.tenantId, async (tx) => {
       const entity = await this.loadEntity(tx, ctx, entityKey);
       this.assertWritable(entity);
+      const current = await this.findLive(tx, ctx, entity, id);
       const result = await tx.record.updateMany({
-        where: { id, tenantId: ctx.tenantId, entityId: entity.id, deletedAt: null },
-        data: { deletedAt: new Date(), updatedById: actorId(ctx), version: { increment: 1 } },
+        where: {
+          id,
+          tenantId: ctx.tenantId,
+          entityId: entity.id,
+          version: current.version,
+          deletedAt: null,
+        },
+        data: {
+          deletedAt: new Date(),
+          updatedById: actorId(ctx),
+          updatedAt: new Date(),
+          version: { increment: 1 },
+        },
       });
-      if (result.count === 0) throw AppError.notFound('Record');
+      if (result.count === 0) throw this.versionConflict(current.version);
+      await this.createRevision(
+        tx,
+        ctx,
+        id,
+        current.version + 1,
+        current.data as RecordData,
+        'deleted',
+      );
       await tx.recordUniqueValue.deleteMany({ where: { recordId: id } });
       await this.audit.record(tx, ctx, {
         action: 'record.deleted',
@@ -361,8 +504,13 @@ export class RecordsService {
       await this.syncUnique(tx, ctx, entity.fields, id, row.data as RecordData);
       const restored = await tx.record.update({
         where: { id },
-        data: { deletedAt: null, updatedById: actorId(ctx), version: { increment: 1 } },
+        data: {
+          deletedAt: null,
+          updatedById: actorId(ctx),
+          version: { increment: 1 },
+        },
       });
+      await this.createRevision(tx, ctx, id, row.version + 1, row.data as RecordData, 'restored');
       await this.audit.record(tx, ctx, {
         action: 'record.restored',
         targetType: entity.key,
@@ -431,6 +579,9 @@ export class RecordsService {
       deletedAt: row.deletedAt?.toISOString() ?? null,
       publishedAt: row.publishedAt?.toISOString() ?? null,
       publishedVersion: row.publishedVersion,
+      hasUnpublishedChanges:
+        row.publishedData !== null &&
+        !isDeepStrictEqual(row.data as RecordData, row.publishedData as RecordData),
     };
   }
 
@@ -439,6 +590,26 @@ export class RecordsService {
       !entity.publishField ||
       (entity.publishValue !== null && data[entity.publishField] === entity.publishValue)
     );
+  }
+
+  private createRevision(
+    tx: Tx,
+    ctx: TenantContext,
+    recordId: string,
+    version: number,
+    data: RecordData,
+    action: 'created' | 'updated' | 'restored' | 'deleted' | 'published' | 'unpublished',
+  ) {
+    return tx.recordRevision.create({
+      data: {
+        tenantId: ctx.tenantId,
+        recordId,
+        version,
+        data: data as Prisma.InputJsonObject,
+        action,
+        createdById: actorId(ctx),
+      },
+    });
   }
 
   private updatedPublication(

@@ -154,7 +154,7 @@ compatibility use `R-11xx` and `R-12xx`.
 | ID | Title | Description | Priority | Status |
 | -- | ----- | ----------- | -------- | ------ |
 | R-1301 | Draft and published snapshots | Keep working edits private until publish; unpublish without deleting working content; preserve live content during migration | High | done |
-| R-1302 | Record revision history | Capture content revisions, compare versions and restore a prior revision with audit history | High | pending |
+| R-1302 | Record revision history | Capture content revisions, compare versions and restore a prior revision with audit history | High | done |
 | R-1303 | Rich text and structured content | Provide safe rich-text and structured fields with server-side sanitization and typed editing | High | pending |
 | R-1304 | Member invitations and account recovery | Invite users by expiring single-use tokens and recover passwords without exposing account state | High | pending |
 | R-1305 | Scheduled publishing and approvals | Schedule publication and add configurable review/approval transitions with audit events | Medium | pending |

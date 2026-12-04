@@ -205,29 +205,48 @@ model Field {
 /// field key; null values are not stored. Tenant-owned (RLS). Soft-deletable
 /// (ADR-015) with optimistic concurrency via `version` (ADR-019).
 model Record {
-  id          String    @id @default(uuid()) @db.Uuid
-  tenantId    String    @map("tenant_id") @db.Uuid
-  entityId    String    @map("entity_id") @db.Uuid
-  data        Json      @default("{}")
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  entityId         String    @map("entity_id") @db.Uuid
+  data             Json      @default("{}")
   /// Public immutable snapshot; edits to the working data do not change it.
-  publishedData Json?   @map("published_data")
-  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
-  publishedVersion Int? @map("published_version")
-  version     Int       @default(1)
-  createdById String?   @map("created_by")
-  updatedById String?   @map("updated_by")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  publishedData    Json?     @map("published_data")
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(3)
+  publishedVersion Int?      @map("published_version")
+  version          Int       @default(1)
+  createdById      String?   @map("created_by")
+  updatedById      String?   @map("updated_by")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   entity       Entity              @relation(fields: [entityId, tenantId], references: [id, tenantId], onDelete: Cascade)
   uniqueValues RecordUniqueValue[]
   linksOut     RecordLink[]        @relation("LinkSource")
   linksIn      RecordLink[]        @relation("LinkTarget")
+  revisions    RecordRevision[]
 
   @@unique([id, tenantId])
   @@index([tenantId, entityId, deletedAt, createdAt])
   @@map("records")
+}
+
+/// Tenant-owned snapshot of record content after each versioned change.
+model RecordRevision {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  recordId    String   @map("record_id") @db.Uuid
+  version     Int
+  data        Json
+  action      String   @default("updated")
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  record Record @relation(fields: [recordId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([recordId, version])
+  @@index([tenantId, recordId, createdAt])
+  @@map("record_revisions")
 }
 
 /// Enforces unique field values across a tenant's live records (ADR-021).

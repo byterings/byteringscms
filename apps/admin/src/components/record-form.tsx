@@ -76,6 +76,7 @@ export function RecordForm({
     },
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: keys.records(entity.key) });
+      void queryClient.invalidateQueries({ queryKey: keys.recordRevisions(entity.key, saved.id) });
       queryClient.setQueryData(keys.record(entity.key, saved.id), saved);
       onSaved(saved);
     },

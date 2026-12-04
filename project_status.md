@@ -196,8 +196,28 @@ The additive migration backfills live records for public entities and only
 status-matching records for status-controlled entities, leaving drafts and
 soft-deleted records unpublished. New `POST .../publish` and `POST
 .../unpublish` actions are documented in OpenAPI and exposed in the record
-editor. Format, lint, typecheck, build, all 166 workspace tests (including the
-PostgreSQL restore drill), and all 11 Playwright E2E tests pass.
+editor. Format, lint, typecheck, build, all 166 API tests (including the
+PostgreSQL restore drill), and all 11 Playwright E2E tests pass at this
+milestone.
+
+## Record revision history (2026-12-04)
+
+Each record content version now has a tenant-scoped revision snapshot. Create,
+edit, publish, unpublish, trash, restore, and revision restore events are
+captured. Existing records receive one baseline snapshot from the migration;
+history is protected by RLS and cascades when a record is permanently deleted.
+
+The paginated API exposes history and restores a selected revision as a new
+version. Restore revalidates changed fields, current permissions, relations, and
+uniqueness, runs update plugin hooks, records an audit event, and keeps the
+public snapshot stable until an explicit republish. Admin Studio shows the
+latest 20 revisions, respects field read permissions, and offers a restore
+action.
+
+Format, lint, typecheck, build, all 167 API tests (including the PostgreSQL
+restore drill), all 11 Playwright E2E tests, and OpenAPI route coverage pass.
+Revision retention is currently unlimited; retention controls remain a future
+operations feature.
 
 ---
 
@@ -208,8 +228,10 @@ PostgreSQL restore drill), and all 11 Playwright E2E tests pass.
 | R-000 | Documentation baseline, ADR-001 … ADR-027, AGPL-3.0 | `docs/decisions/` |
 | R-001 … R-007 | pnpm/Turborepo workspace, strict TS, NestJS API, Next.js Admin Studio, Prisma, CI, setup docs | root configs, `.github/workflows/ci.yml` |
 | R-101 … R-108 | Tenants, users, memberships, sessions (Argon2id, CSRF), API keys, tenant context, roles, audit, first-run setup, platform tenant administration, RLS | `apps/api/src/{auth,tenancy,members,audit,database}`, `apps/admin/src/app/(studio)/tenants` |
+| R-109 | Owner tenant administration, cross-tenant member/schema access tools, tenant branding and theme preference | `apps/api/src/{tenancy,config-sync}`, `apps/admin/src/app/(studio)/settings` |
 | R-201 … R-204 | Field type registry (11 types) with shared validators, entity/field metadata, versions | `packages/contracts/src/fields.ts`, `apps/api/src/metadata` |
 | R-301 … R-306 | JSONB record engine: CRUD, validation, uniqueness, filters/sort/search/pagination, field permissions, optimistic concurrency, soft delete | `apps/api/src/records` |
+| R-1301 … R-1302 | Draft/published snapshots, safe unpublish/republish, tenant-protected revision history and restore | `apps/api/src/{records,public-api}`, `apps/admin/src/app/(studio)/content` |
 | R-401 … R-404 | Admin Studio: login/setup, schema builder, metadata-driven forms and lists, members, API keys, audit log; §15 e2e | `apps/admin` |
 | R-501 … R-503 | Relationships: `record_links`, target validation, expansion, relation picker | `relations.service.ts`, `relation-picker.tsx` |
 | R-601 … R-606 | OpenAPI 3.1 + docs UI + tenant spec, contract tests, SDK, CLI, config export/diff/apply, rate/size limits | `packages/{sdk,cli}`, `apps/api/src/{openapi,config-sync}` |
@@ -255,9 +277,9 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
-- R-1302–R-1307: Revision history, safe rich text, member invitations and
-  recovery, scheduled publishing and approvals, custom roles/localization, and
-  media organization/variants are planned as the next professional CMS work.
+- R-1303–R-1307: Safe rich text, member invitations and recovery, scheduled
+  publishing and approvals, custom roles/localization, and media
+  organization/variants are planned as the next professional CMS work.
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
   compatibility evidence workflow are implemented. The workflow needs a
   tagged GitHub release run before it can provide live evidence.
@@ -291,8 +313,8 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   major before selecting a tested plugin release.
 
 ## Pending
-- R-1302–R-1307: No implementation started yet; sequence follows the completed
-  draft/published snapshot foundation (R-1301).
+- R-1303–R-1307: No implementation started yet; sequence follows the completed
+  publication and revision foundations (R-1301–R-1302).
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.

@@ -1,6 +1,12 @@
 'use client';
 
-import type { EntityDefinition, PageMeta, RecordItem, SetupStatus } from '@byterings-dev/contracts';
+import type {
+  EntityDefinition,
+  PageMeta,
+  RecordItem,
+  RecordRevision,
+  SetupStatus,
+} from '@byterings-dev/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api-client';
 
@@ -10,6 +16,7 @@ export const keys = {
   entity: (id: string) => ['entities', id] as const,
   records: (entityKey: string) => ['records', entityKey] as const,
   record: (entityKey: string, id: string) => ['records', entityKey, id] as const,
+  recordRevisions: (entityKey: string, id: string) => ['record-revisions', entityKey, id] as const,
   members: ['members'] as const,
   apiKeys: ['api-keys'] as const,
   audit: ['audit'] as const,
@@ -80,5 +87,16 @@ export function useRecord(entityKey: string, id: string) {
     queryKey: keys.record(entityKey, id),
     queryFn: async () =>
       (await api.request<{ data: RecordItem }>(`/entities/${entityKey}/records/${id}`)).data,
+  });
+}
+
+export function useRecordRevisions(entityKey: string, id: string) {
+  return useQuery({
+    queryKey: keys.recordRevisions(entityKey, id),
+    queryFn: () =>
+      api.request<{ data: RecordRevision[]; meta: PageMeta }>(
+        `/entities/${entityKey}/records/${id}/revisions`,
+        { query: { page: 1, pageSize: 20 } },
+      ),
   });
 }

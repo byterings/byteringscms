@@ -66,7 +66,7 @@ docs/decisions      ADRs
 | permissions | Built-in roles, permission checks (ADR-018) |
 | audit | Audit events (ADR-024) |
 | metadata | Entities, fields, field-type registry, versions (ADR-020) |
-| records | Generic record CRUD, validation, querying (ADR-015/019/021) |
+| records | Generic record CRUD, validation, querying, published snapshots and revision restore (ADR-015/019/021/030/031) |
 | relations | Record links and expansion (ADR-022) |
 | media | Storage drivers and uploads (ADR-023) |
 | public-api | Anonymous reads of published snapshots for public content (ADR-025, ADR-030) |

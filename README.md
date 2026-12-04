@@ -469,6 +469,11 @@ The API also exposes `POST /api/v1/entities/{entityKey}/records/{id}/publish`
 and `POST /api/v1/entities/{entityKey}/records/{id}/unpublish`. Public API
 reads, relation expansion, and media visibility use the last published
 snapshot. See [ADR-030](docs/decisions/030-record-publication-snapshots.md).
+The record editor also keeps a version history; restoring a version creates a
+new working version and leaves the public snapshot unchanged until republished.
+History is available through `GET /api/v1/entities/{entityKey}/records/{id}/revisions`
+and restoration through `POST /api/v1/entities/{entityKey}/records/{id}/revisions/{version}/restore`.
+See [ADR-031](docs/decisions/031-record-revision-history.md).
 
 ### API standards
 

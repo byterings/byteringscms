@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -117,6 +118,29 @@ export class RecordsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return { data: await this.records.unpublish(requireTenant(ctx), entityKey, id) };
+  }
+
+  @Get(':id/revisions')
+  @RequirePermissions('records:read')
+  async revisions(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(recordListQuerySchema)) query: RecordListQuery,
+  ) {
+    return this.records.listRevisions(requireTenant(ctx), entityKey, id, query);
+  }
+
+  @Post(':id/revisions/:version/restore')
+  @RequirePermissions('records:write')
+  @HttpCode(200)
+  async restoreRevision(
+    @Ctx() ctx: RequestContext,
+    @Param('entityKey', entityKeyPipe) entityKey: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ) {
+    return { data: await this.records.restoreRevision(requireTenant(ctx), entityKey, id, version) };
   }
 
   @Delete(':id/permanent')

@@ -343,6 +343,24 @@ test.describe.serial('vertical slice', () => {
     });
     expect((await refreshed.json()).data[0].data.title).toBe('Working launch day');
 
+    await expect(page.getByText('Version 1 · created')).toBeVisible();
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Restore this version' }).last().click();
+    await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+      'Launch day',
+    );
+    const unchangedAfterRestore = await anonymous.get(
+      '/api/v1/public/tenant-b/entities/article/records',
+      { params: { 'filter[slug]': 'launch-day' } },
+    );
+    expect((await unchangedAfterRestore.json()).data[0].data.title).toBe('Working launch day');
+    await page.getByRole('button', { name: 'Republish', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+    const restoredPublic = await anonymous.get('/api/v1/public/tenant-b/entities/article/records', {
+      params: { 'filter[slug]': 'launch-day' },
+    });
+    expect((await restoredPublic.json()).data[0].data.title).toBe('Launch day');
+
     const media = await anonymous.get(
       `/api/v1/public/tenant-b/media/${article.data.coverImage}/file`,
     );

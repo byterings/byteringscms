@@ -46,7 +46,12 @@ import {
 } from './templates';
 import { pageMetaSchema } from './pagination';
 import { type Permission } from './permissions';
-import { createRecordRequestSchema, recordSchema, updateRecordRequestSchema } from './records';
+import {
+  createRecordRequestSchema,
+  recordRevisionSchema,
+  recordSchema,
+  updateRecordRequestSchema,
+} from './records';
 import {
   createTenantRequestSchema,
   tenantThemeSchema,
@@ -682,6 +687,26 @@ export const API_OPERATIONS: OperationSpec[] = [
     path: '/entities/{entityKey}/records/{id}/unpublish',
     tag: 'Records',
     summary: 'Remove a record from the public API while retaining its working version',
+    auth: 'any',
+    permission: 'records:write',
+    response: data(recordSchema),
+    status: 200,
+  },
+  {
+    method: 'get',
+    path: '/entities/{entityKey}/records/{id}/revisions',
+    tag: 'Records',
+    summary: 'List versioned record content snapshots',
+    auth: 'any',
+    permission: 'records:read',
+    query: pageParams,
+    response: page(recordRevisionSchema),
+  },
+  {
+    method: 'post',
+    path: '/entities/{entityKey}/records/{id}/revisions/{version}/restore',
+    tag: 'Records',
+    summary: 'Restore a record revision as a new working version',
     auth: 'any',
     permission: 'records:write',
     response: data(recordSchema),

@@ -205,6 +205,7 @@ export class PublicService {
       deletedAt: null,
       publishedAt: row.published_at?.toISOString() ?? null,
       publishedVersion: row.version,
+      hasUnpublishedChanges: false,
     };
   }
 

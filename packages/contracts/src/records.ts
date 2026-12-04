@@ -13,8 +13,27 @@ export const recordSchema = z.object({
   deletedAt: z.string().nullable(),
   publishedAt: z.string().nullable().optional(),
   publishedVersion: z.number().int().nullable().optional(),
+  hasUnpublishedChanges: z.boolean().optional(),
 });
 export type RecordItem = z.infer<typeof recordSchema>;
+
+export const recordRevisionSchema = z.object({
+  id: z.uuid(),
+  version: z.number().int(),
+  data: z.record(z.string(), z.unknown()),
+  action: z.enum([
+    'created',
+    'updated',
+    'restored',
+    'deleted',
+    'published',
+    'unpublished',
+    'baseline',
+  ]),
+  createdBy: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type RecordRevision = z.infer<typeof recordRevisionSchema>;
 
 const recordData = z.record(z.string().max(63), z.unknown());
 
