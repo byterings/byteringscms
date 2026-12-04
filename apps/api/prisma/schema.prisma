@@ -53,6 +53,7 @@ model Tenant {
   memberships Membership[]
   apiKeys     ApiKey[]
   entities    Entity[]
+  invitations MembershipInvitation[]
 
   @@map("tenants")
 }
@@ -69,8 +70,9 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  sessions    Session[]
+  memberships         Membership[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("users")
 }
@@ -110,6 +112,40 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Pending tenant access, with only a one-way hash of the emailed token.
+model MembershipInvitation {
+  id          String         @id @default(uuid()) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  email       String
+  role        MembershipRole
+  tokenHash   String         @unique @map("token_hash")
+  invitedById String         @map("invited_by_id") @db.Uuid
+  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime?      @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@index([tenantId, expiresAt])
+  @@map("membership_invitations")
+}
+
+/// Installation-wide, one-time account recovery tokens. Accessed only via TenantDb.system.
+model PasswordResetToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
 }
 
 /// Tenant-bound API keys for machine clients (ADR-013). Tenant-owned (RLS).

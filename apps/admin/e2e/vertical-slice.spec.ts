@@ -444,4 +444,21 @@ test.describe.serial('vertical slice', () => {
       page.getByText('The Admin Studio color has been updated for this tenant.'),
     ).toBeVisible();
   });
+
+  test('invitation and recovery screens explain when SMTP is not configured', async ({ page }) => {
+    await page.goto('/forgot-password');
+    await page.getByLabel('Email').fill('nobody@example.test');
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(page.getByText(/Configure SMTP_URL and MAIL_FROM/)).toBeVisible();
+
+    await uiSignIn(page, OWNER_A.email);
+    await page.goto('/settings/members');
+    await page.getByRole('button', { name: 'Invite by email' }).click();
+    await page
+      .getByRole('dialog', { name: 'Invite member' })
+      .getByRole('textbox', { name: 'Email' })
+      .fill('new-member@example.test');
+    await page.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(page.getByText(/Configure SMTP_URL and MAIL_FROM/)).toBeVisible();
+  });
 });

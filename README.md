@@ -485,6 +485,13 @@ SDK types. The block text is plain text; consumers should render it as text
 and map the typed blocks and emphasis marks to their own components. See
 [ADR-032](docs/decisions/032-rich-text-block-document.md).
 
+Tenant administrators can email single-use member invitations, which expire
+after seven days. Password recovery links expire after one hour, are stored as
+hashes, and revoke existing sessions after a successful reset. Configure both
+`SMTP_URL` and `MAIL_FROM`, and set `APP_PUBLIC_URL` to the public Admin Studio
+URL. Recovery responses do not disclose whether an email address has an
+account. See [ADR-033](docs/decisions/033-invitations-and-password-recovery.md).
+
 ### API standards
 
 -   Version routes (`/api/v1`).

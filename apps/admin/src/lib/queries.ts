@@ -18,6 +18,7 @@ export const keys = {
   record: (entityKey: string, id: string) => ['records', entityKey, id] as const,
   recordRevisions: (entityKey: string, id: string) => ['record-revisions', entityKey, id] as const,
   members: ['members'] as const,
+  invitations: ['member-invitations'] as const,
   apiKeys: ['api-keys'] as const,
   audit: ['audit'] as const,
   tenant: ['tenant'] as const,

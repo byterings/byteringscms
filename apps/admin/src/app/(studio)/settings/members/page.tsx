@@ -1,6 +1,12 @@
 'use client';
 
-import { ROLES, type Member, type Role, type Tenant } from '@byterings-dev/contracts';
+import {
+  ROLES,
+  type Member,
+  type MemberInvitation,
+  type Role,
+  type Tenant,
+} from '@byterings-dev/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -186,15 +192,85 @@ function AddMemberDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function InviteMemberDialog({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('editor');
+  const mutation = useMutation({
+    mutationFn: () =>
+      api.request<{ data: MemberInvitation }>('/admin/members/invitations', {
+        method: 'POST',
+        body: { email, role },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.invitations });
+      onClose();
+    },
+  });
+  return (
+    <Dialog open onClose={onClose} title="Invite member">
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          mutation.mutate();
+        }}
+      >
+        {mutation.isError ? <Alert>{errorMessage(mutation.error)}</Alert> : null}
+        <p className="text-sm text-slate-600">
+          We will email a single-use invitation link that expires in 7 days. New members choose
+          their name and password when accepting.
+        </p>
+        <FormField label="Email" htmlFor="invite-email" required>
+          <Input
+            id="invite-email"
+            type="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </FormField>
+        <FormField label="Role" htmlFor="invite-role">
+          <Select
+            id="invite-role"
+            value={role}
+            onChange={(event) => setRole(event.target.value as Role)}
+          >
+            {ROLES.filter((candidate) => candidate !== 'owner').map((candidate) => (
+              <option key={candidate} value={candidate}>
+                {candidate}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={mutation.isPending}>
+            Send invitation
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export default function MembersPage() {
   const queryClient = useQueryClient();
   const { session, can } = useSession();
   const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [moving, setMoving] = useState<Member | null>(null);
   const [error, setError] = useState<string | null>(null);
   const members = useQuery({
     queryKey: keys.members,
     queryFn: async () => (await api.request<{ data: Member[] }>('/admin/members')).data,
+  });
+  const invitations = useQuery({
+    queryKey: keys.invitations,
+    queryFn: async () =>
+      (await api.request<{ data: MemberInvitation[] }>('/admin/members/invitations')).data,
   });
   const update = useMutation({
     mutationFn: ({ id, role }: { id: string; role: Role }) =>
@@ -207,6 +283,12 @@ export default function MembersPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.members }),
     onError: (e) => setError(errorMessage(e)),
   });
+  const revokeInvitation = useMutation({
+    mutationFn: (id: string) =>
+      api.request(`/admin/members/invitations/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.invitations }),
+    onError: (e) => setError(errorMessage(e)),
+  });
 
   return (
     <>
@@ -214,9 +296,14 @@ export default function MembersPage() {
         title="Members"
         description="Roles apply only to this tenant. Admins can manage its content and members; only owners can grant owner access or change tenant settings."
         actions={
-          <Button onClick={() => setAdding(true)}>
-            <Plus className="h-4 w-4" /> Add member
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setInviting(true)}>
+              <Plus className="h-4 w-4" /> Invite by email
+            </Button>
+            <Button onClick={() => setAdding(true)}>
+              <Plus className="h-4 w-4" /> Add member
+            </Button>
+          </div>
         }
       />
       {error ? (
@@ -291,7 +378,48 @@ export default function MembersPage() {
           </tbody>
         </Table>
       )}
+      <section className="mt-8 space-y-3">
+        <h2 className="text-lg font-semibold">Pending invitations</h2>
+        {invitations.isLoading ? (
+          <Loading />
+        ) : invitations.isError ? (
+          <Alert>{errorMessage(invitations.error)}</Alert>
+        ) : invitations.data?.length ? (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Email</Th>
+                <Th>Role</Th>
+                <Th>Expires</Th>
+                <Th className="text-right">Actions</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {invitations.data.map((invite) => (
+                <tr key={invite.id}>
+                  <Td className="font-medium">{invite.email}</Td>
+                  <Td>{invite.role}</Td>
+                  <Td>{new Date(invite.expiresAt).toLocaleString()}</Td>
+                  <Td className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Revoke invitation for ${invite.email}`}
+                      onClick={() => revokeInvitation.mutate(invite.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                    </Button>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <p className="text-sm text-slate-500">No pending invitations.</p>
+        )}
+      </section>
       {adding ? <AddMemberDialog onClose={() => setAdding(false)} /> : null}
+      {inviting ? <InviteMemberDialog onClose={() => setInviting(false)} /> : null}
       {moving && session?.activeTenant ? (
         <MoveMemberDialog
           member={moving}

@@ -12,7 +12,10 @@ import { apiKeySchema, createApiKeyRequestSchema, createdApiKeySchema } from './
 import { auditEventSchema } from './audit';
 import {
   changePasswordRequestSchema,
+  invitationAcceptSchema,
   loginRequestSchema,
+  passwordResetCompleteSchema,
+  passwordResetRequestSchema,
   sessionSchema,
   setupRequestSchema,
   setupStatusSchema,
@@ -35,7 +38,13 @@ import {
   type FieldDefinition,
 } from './fields';
 import { mediaSchema, updateMediaRequestSchema } from './media';
-import { addMemberRequestSchema, memberSchema, updateMemberRequestSchema } from './members';
+import {
+  addMemberRequestSchema,
+  createMemberInvitationSchema,
+  memberInvitationSchema,
+  memberSchema,
+  updateMemberRequestSchema,
+} from './members';
 import { pluginInfoSchema } from './plugins';
 import {
   installTemplateRequestSchema,
@@ -244,6 +253,35 @@ export const API_OPERATIONS: OperationSpec[] = [
     body: changePasswordRequestSchema,
     status: 204,
   },
+  {
+    method: 'post',
+    path: '/auth/password/forgot',
+    tag: 'Auth',
+    summary: 'Request password recovery',
+    auth: 'public',
+    body: passwordResetRequestSchema,
+    response: data(z.object({ message: z.string() })),
+    status: 202,
+  },
+  {
+    method: 'post',
+    path: '/auth/password/reset',
+    tag: 'Auth',
+    summary: 'Complete password recovery',
+    auth: 'public',
+    body: passwordResetCompleteSchema,
+    status: 204,
+  },
+  {
+    method: 'post',
+    path: '/auth/invitations/accept',
+    tag: 'Auth',
+    summary: 'Accept a tenant invitation',
+    auth: 'public',
+    body: invitationAcceptSchema,
+    response: data(sessionSchema),
+    status: 200,
+  },
 
   // Tenants
   {
@@ -376,6 +414,35 @@ export const API_OPERATIONS: OperationSpec[] = [
     body: addMemberRequestSchema,
     response: data(memberSchema),
     status: 201,
+  },
+  {
+    method: 'get',
+    path: '/admin/members/invitations',
+    tag: 'Members',
+    summary: 'List pending tenant invitations',
+    auth: 'user',
+    permission: 'members:manage',
+    response: data(z.array(memberInvitationSchema)),
+  },
+  {
+    method: 'post',
+    path: '/admin/members/invitations',
+    tag: 'Members',
+    summary: 'Invite a member by email',
+    auth: 'user',
+    permission: 'members:manage',
+    body: createMemberInvitationSchema,
+    response: data(memberInvitationSchema),
+    status: 201,
+  },
+  {
+    method: 'delete',
+    path: '/admin/members/invitations/{id}',
+    tag: 'Members',
+    summary: 'Revoke a pending invitation',
+    auth: 'user',
+    permission: 'members:manage',
+    status: 204,
   },
   {
     method: 'patch',

@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginRequestSchema } from '@byterings-dev/contracts';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { type z } from 'zod';
@@ -63,6 +64,11 @@ export default function LoginPage() {
         <Button type="submit" className="w-full" loading={isSubmitting}>
           Sign in
         </Button>
+        <p className="text-center text-sm">
+          <Link className="text-brand underline" href="/forgot-password">
+            Forgot your password?
+          </Link>
+        </p>
       </form>
     </AuthCard>
   );

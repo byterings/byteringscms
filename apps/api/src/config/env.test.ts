@@ -30,6 +30,20 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, S3_ENDPOINT: 'not-a-url' })).toThrow(/S3_ENDPOINT/);
   });
 
+  it('requires SMTP URL and sender together and accepts a display-name sender', () => {
+    expect(() => parseEnv({ ...base, SMTP_URL: 'smtp://mail.example.test:587' })).toThrow(
+      /SMTP_URL/,
+    );
+    const env = parseEnv({
+      ...base,
+      SMTP_URL: 'smtps://mail.example.test:465',
+      MAIL_FROM: 'ByteContent <cms@example.test>',
+      APP_PUBLIC_URL: 'https://cms.example.test',
+    });
+    expect(env.MAIL_FROM).toBe('ByteContent <cms@example.test>');
+    expect(env.APP_PUBLIC_URL).toBe('https://cms.example.test');
+  });
+
   it('rejects invalid values with readable issues', () => {
     expect(() => parseEnv({ ...base, PORT: 'abc' })).toThrow(EnvValidationError);
     try {

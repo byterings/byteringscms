@@ -26,3 +26,18 @@ export type AddMemberRequest = z.infer<typeof addMemberRequestSchema>;
 
 export const updateMemberRequestSchema = z.object({ role: roleSchema });
 export type UpdateMemberRequest = z.infer<typeof updateMemberRequestSchema>;
+
+export const invitationRoleSchema = z.enum(['admin', 'editor', 'viewer']);
+export const createMemberInvitationSchema = z.object({
+  email: emailSchema,
+  role: invitationRoleSchema,
+});
+export type CreateMemberInvitation = z.infer<typeof createMemberInvitationSchema>;
+export const memberInvitationSchema = z.object({
+  id: z.uuid(),
+  email: emailSchema,
+  role: invitationRoleSchema,
+  expiresAt: z.string(),
+  createdAt: z.string(),
+});
+export type MemberInvitation = z.infer<typeof memberInvitationSchema>;

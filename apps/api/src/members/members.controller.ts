@@ -11,8 +11,10 @@ import {
 } from '@nestjs/common';
 import {
   addMemberRequestSchema,
+  createMemberInvitationSchema,
   updateMemberRequestSchema,
   type AddMemberRequest,
+  type CreateMemberInvitation,
   type UpdateMemberRequest,
 } from '@byterings-dev/contracts';
 import { RequirePermissions, RequireUser } from '../auth/auth.decorators';
@@ -38,6 +40,28 @@ export class MembersController {
     @Body(new ZodValidationPipe(addMemberRequestSchema)) body: AddMemberRequest,
   ) {
     return { data: await this.members.add(requireTenant(ctx), body) };
+  }
+
+  @Get('invitations')
+  @RequirePermissions('members:manage')
+  async invitations(@Ctx() ctx: RequestContext) {
+    return { data: await this.members.listInvitations(requireTenant(ctx)) };
+  }
+
+  @Post('invitations')
+  @RequirePermissions('members:manage')
+  async invite(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodValidationPipe(createMemberInvitationSchema)) body: CreateMemberInvitation,
+  ) {
+    return { data: await this.members.invite(requireTenant(ctx), body) };
+  }
+
+  @Delete('invitations/:id')
+  @RequirePermissions('members:manage')
+  @HttpCode(204)
+  async revokeInvitation(@Ctx() ctx: RequestContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.members.revokeInvitation(requireTenant(ctx), id);
   }
 
   @Patch(':id')

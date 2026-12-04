@@ -1,10 +1,15 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import {
   changePasswordRequestSchema,
+  invitationAcceptSchema,
   loginRequestSchema,
+  passwordResetCompleteSchema,
+  passwordResetRequestSchema,
   switchTenantRequestSchema,
   type ChangePasswordRequest,
+  type InvitationAccept,
   type LoginRequest,
+  type PasswordResetComplete,
   type SwitchTenantRequest,
 } from '@byterings-dev/contracts';
 import { type Request, type Response } from 'express';
@@ -39,6 +44,45 @@ export class AuthController {
     });
     setSessionCookie(res, this.env, issued.token, issued.expiresAt);
     return { data: await this.auth.describe(issued.sessionId) };
+  }
+
+  @Post('invitations/accept')
+  @UseGuards(AuthRateLimitGuard)
+  @Public()
+  @HttpCode(200)
+  async acceptInvitation(
+    @Body(new ZodValidationPipe(invitationAcceptSchema)) body: InvitationAccept,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = await this.auth.acceptInvitation(body);
+    const issued = await this.auth.issueSession(userId, {
+      ip: req.ip ?? null,
+      userAgent: req.header('user-agent') ?? null,
+    });
+    setSessionCookie(res, this.env, issued.token, issued.expiresAt);
+    return { data: await this.auth.describe(issued.sessionId) };
+  }
+
+  @Post('password/forgot')
+  @UseGuards(AuthRateLimitGuard)
+  @Public()
+  @HttpCode(202)
+  async requestPasswordReset(
+    @Body(new ZodValidationPipe(passwordResetRequestSchema)) body: { email: string },
+  ) {
+    await this.auth.requestPasswordReset(body.email);
+    return { data: { message: 'If the account exists, a password reset email has been sent.' } };
+  }
+
+  @Post('password/reset')
+  @UseGuards(AuthRateLimitGuard)
+  @Public()
+  @HttpCode(204)
+  async resetPassword(
+    @Body(new ZodValidationPipe(passwordResetCompleteSchema)) body: PasswordResetComplete,
+  ) {
+    await this.auth.resetPassword(body);
   }
 
   @Get('session')

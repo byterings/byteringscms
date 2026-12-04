@@ -13,7 +13,7 @@ Status at the end of Phase 9 (2026-11-13). Every item links to its evidence.
 | Query/filter/sort inputs are constrained | ✅ | Parameterized SQL built from metadata only (`record-query.ts`); injection attempts covered by tests |
 | Pagination and request size limits | ✅ | `pageSize ≤ 100`, JSON body limit (`MAX_JSON_BODY`), upload limit (`MEDIA_MAX_BYTES`), rate limits (global + auth) |
 | File uploads are validated | ✅ | Allow-listed types, content sniffing (no SVG), size limit, tenant-prefixed generated keys, `sandbox` CSP on downloads |
-| Secrets are not committed or logged | ✅ | `.gitignore` for env files; log redaction; only hashes stored for sessions and API keys; Argon2id passwords |
+| Secrets are not committed or logged | ✅ | `.gitignore` for env files; log redaction; only hashes stored for sessions, API keys, invitations and password reset links; Argon2id passwords |
 | Audit events cover sensitive operations | ✅ | Auth, members, API keys, metadata, records, media, templates, plugins, config; values never stored (ADR-024) |
 | Database migrations are reviewed | ✅ | SQL migrations in `apps/api/prisma/migrations`, generated with `db:new-migration` and committed with RLS policies |
 | Backup/restore process is documented | ✅ | `backup-restore.md`; automated restore drill |
@@ -31,6 +31,8 @@ dependency update; CI should treat new high/critical findings as failures.
 
 - Keep `COOKIE_SECURE=true` and serve only over HTTPS (Caddy does this).
 - Set `SETUP_TOKEN` until first-run setup is complete.
+- Configure SMTP with TLS for invitations and password recovery; set
+  `APP_PUBLIC_URL` to the public HTTPS Admin Studio origin.
 - Expose only the reverse proxy; keep the API and PostgreSQL internal.
 - The application database role must not be a superuser or have
   `BYPASSRLS`; use a separate privileged role only for backups/restores.

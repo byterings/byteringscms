@@ -32,6 +32,9 @@ services:
       TRUST_PROXY: 'false'
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SETUP_TOKEN: ${SETUP_TOKEN:?set SETUP_TOKEN}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       S3_BUCKET: ${S3_BUCKET:-}

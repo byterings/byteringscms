@@ -159,11 +159,20 @@ an invalid value stops the process with a clear message. Key settings:
 | `COOKIE_SECURE`                  | true in prod    | Requires HTTPS                            |
 | `TRUST_PROXY`                    | `false`         | `true` behind a reverse proxy             |
 | `SETUP_TOKEN`                    | unset           | Protects first-run setup                  |
+| `APP_PUBLIC_URL`                 | `http://localhost:3000` | Origin for invitation and recovery links |
+| `SMTP_URL` + `MAIL_FROM`         | unset           | Configure both to enable email actions    |
 | `STORAGE_DRIVER`                 | `local`         | `s3` with `S3_*` settings                 |
 | `MEDIA_MAX_BYTES`                | 10 MB           | Upload size limit                         |
 | `RATE_LIMIT_PER_MINUTE`          | 600             | Per IP / API key                          |
-| `AUTH_RATE_LIMIT_PER_MINUTE`     | 10              | Login and setup per IP                    |
+| `AUTH_RATE_LIMIT_PER_MINUTE`     | 10              | Login, setup, invitation acceptance, and password recovery per IP |
 | `TENANT_MAX_RECORDS`             | 0 (unlimited)   | Quota                                     |
 | `TENANT_MAX_MEDIA_BYTES`         | 0 (unlimited)   | Quota                                     |
 | `LOG_LEVEL` / `LOG_FORMAT`       | `info` / `json` | `pretty` for local development            |
 | `TEMPLATES_DIR` / `PLUGINS_DIR`  | repo folders    | Set in the container image                |
+
+Member invitations and password recovery require outbound SMTP. Configure
+`SMTP_URL` (`smtp://` or `smtps://`), `MAIL_FROM`, and `APP_PUBLIC_URL` in the
+installation environment. Keep SMTP credentials private. Without SMTP, the
+CMS still starts, but email-dependent actions return a configuration error.
+Recovery requests use the same response for existing and unknown addresses;
+reset links expire and can only be used once.

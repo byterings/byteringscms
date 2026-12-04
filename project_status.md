@@ -4,7 +4,9 @@
 
 All roadmap phases 0-9 are implemented and tested. The platform runs
 locally end to end: API, Admin Studio, CMS template, public API, SDK, CLI,
-template upgrades, plugins, backups and restores.
+template upgrades, plugins, backups and restores. Professional CMS workflows
+R-1301–R-1304 now include publication snapshots, revision restore, structured
+rich text, email invitations, and password recovery.
 
 Not done (requires infrastructure outside this repository):
 - First SaaS pilot (hosting accounts, domain, monitoring service).
@@ -219,6 +221,27 @@ restore drill), all 11 Playwright E2E tests, and OpenAPI route coverage pass.
 Revision retention is currently unlimited; retention controls remain a future
 operations feature.
 
+## Invitations and account recovery (2026-12-04)
+
+Tenant admins can email viewer, editor, or admin invitations from the Members
+page, view pending invitations, and revoke them. Invitation links expire after
+seven days, rotate on resend, are stored as hashes, and are single-use. New
+users set their name and password while accepting; existing users must verify
+their password. Owner access remains on the owner-only management path.
+
+Password recovery has a public request/reset flow. Unknown, disabled, and known
+accounts receive the same response; the API rate-limits requests and enforces a
+minimum response duration. Reset links expire after one hour and are stored as
+hashes. Successful reset revokes all sessions and records an audit event.
+Admin Studio includes invite acceptance and recovery screens.
+
+SMTP delivery uses `SMTP_URL`, `MAIL_FROM`, and `APP_PUBLIC_URL`. These are
+optional at startup so existing installs continue to run. Email actions fail
+with a configuration message until SMTP is set. The API integration suite and
+all 12 Admin Studio Playwright end-to-end tests pass, including SMTP-unconfigured
+recovery and invitation screens. Formatting, lint, typecheck, and workspace
+build/test checks pass.
+
 ---
 
 ## Completed
@@ -233,6 +256,7 @@ operations feature.
 | R-301 … R-306 | JSONB record engine: CRUD, validation, uniqueness, filters/sort/search/pagination, field permissions, optimistic concurrency, soft delete | `apps/api/src/records` |
 | R-1301 … R-1302 | Draft/published snapshots, safe unpublish/republish, tenant-protected revision history and restore | `apps/api/src/{records,public-api}`, `apps/admin/src/app/(studio)/content` |
 | R-1303 | Validated rich-text block documents, typed Admin Studio editing and SDK `RichTextDocument` output | `packages/contracts/src/fields.ts`, `apps/admin/src/components/field-input.tsx`, `packages/sdk/src/codegen.ts` |
+| R-1304 | Expiring tenant invitations, one-time password recovery, SMTP delivery, session revocation and Admin Studio flows | `apps/api/src/{auth,members}`, `apps/admin/src/app/{invite,forgot-password,reset-password}` |
 | R-401 … R-404 | Admin Studio: login/setup, schema builder, metadata-driven forms and lists, members, API keys, audit log; §15 e2e | `apps/admin` |
 | R-501 … R-503 | Relationships: `record_links`, target validation, expansion, relation picker | `relations.service.ts`, `relation-picker.tsx` |
 | R-601 … R-606 | OpenAPI 3.1 + docs UI + tenant spec, contract tests, SDK, CLI, config export/diff/apply, rate/size limits | `packages/{sdk,cli}`, `apps/api/src/{openapi,config-sync}` |
@@ -243,7 +267,10 @@ operations feature.
 
 Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 `record_engine`, `relationships`, `media_and_templates`,
-`upgrades_and_plugins`. Each enables RLS on its tenant-owned tables.
+`upgrades_and_plugins`, `tenant_admin_theme`, `record_publication_snapshots`,
+`record_revisions`, and `member_invitations_recovery`. Tenant-owned tables use
+RLS; password reset tokens are installation-wide and accessed through system
+database operations.
 
 ---
 
@@ -278,7 +305,7 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
 ---
 
 ## In Progress
-- R-1304–R-1307: Member invitations and recovery, scheduled
+- R-1305–R-1307: Scheduled
   publishing and approvals, custom roles/localization, and media
   organization/variants are planned as the next professional CMS work.
 - R-1001: Support policy schema, CLI version reporting, and a release-tag
@@ -314,8 +341,8 @@ Database migrations (in order): `identity_tenancy`, `metadata_engine`,
   major before selecting a tested plugin release.
 
 ## Pending
-- R-1304–R-1307: Sequence follows the completed publication, revision, and
-  structured rich-text foundations (R-1301–R-1303).
+- R-1305–R-1307: Sequence follows the completed publication, revision,
+  structured rich-text, invitation, and recovery foundations (R-1301–R-1304).
 - R-1001–R-1004: Release CI evidence, installers, doctor, and package
   publishing remain dependent on a tagged CI release, Docker host, npm token,
   and public GHCR image visibility.

@@ -17,6 +17,19 @@ export const changePasswordRequestSchema = z.object({
 });
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 
+export const passwordResetRequestSchema = z.object({ email: emailSchema });
+export const passwordResetCompleteSchema = z.object({
+  token: z.string().min(32).max(256),
+  newPassword: passwordSchema,
+});
+export type PasswordResetComplete = z.infer<typeof passwordResetCompleteSchema>;
+export const invitationAcceptSchema = z.object({
+  token: z.string().min(32).max(256),
+  name: z.string().trim().min(1).max(120),
+  password: passwordSchema,
+});
+export type InvitationAccept = z.infer<typeof invitationAcceptSchema>;
+
 export const sessionSchema = z.object({
   user: z.object({
     id: z.uuid(),
