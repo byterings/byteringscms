@@ -119,7 +119,7 @@ export async function updateDocker(
       'Automatic pre-update media backups currently cover the local Docker volume only. Back up the configured object store before updating.',
     );
   }
-  const currentVersion = config.BYTECONTENT_VERSION ?? '0.1.5';
+  const currentVersion = config.BYTECONTENT_VERSION ?? '0.1.6';
   if (currentVersion === version) throw new Error(`This installation already uses ${version}.`);
 
   console.log(`Checking release ${version} compatibility evidence...`);

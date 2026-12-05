@@ -21,7 +21,7 @@ services:
       retries: 30
 
   api:
-    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.5}
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.6}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -50,7 +50,7 @@ services:
       - ./.bytecontent:/app/.bytecontent:ro
 
   admin:
-    image: ghcr.io/byterings/bytecontent-admin:${BYTECONTENT_VERSION:-0.1.5}
+    image: ghcr.io/byterings/bytecontent-admin:${BYTECONTENT_VERSION:-0.1.6}
     restart: unless-stopped
     depends_on: [api]
     environment:
@@ -59,7 +59,7 @@ services:
       - '127.0.0.1:${ADMIN_PORT:-3000}:3000'
 
   maintenance:
-    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.5}
+    image: ghcr.io/byterings/bytecontent-api:${BYTECONTENT_VERSION:-0.1.6}
     profiles: ['jobs']
     depends_on:
       postgres: { condition: service_healthy }

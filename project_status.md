@@ -427,8 +427,8 @@ None.
   dedicated port and are stopped after each verification run. No other local
   database is used by these tests.
 - The v0.1.4 tagged compatibility run failed in native Node.js 25. The v0.1.5
-  branch CI run passed on Node.js 24 and 25; a successful v0.1.5 tagged release
-  compatibility run is still required.
+  branch CI run passed on Node.js 24 and 25, but the v0.1.5 tag predates the
+  plugin-lock fix and its Docker job fails on the tracked lock file.
 
 ## v0.1.4 release verification (2026-12-04)
 
@@ -458,3 +458,14 @@ pin. Repeated invocation passed against both the tracked lock and a temporary
 lock containing an outdated plugin pin plus an unrelated entry. Script
 formatting and lint passed. A fresh tagged GitHub release run is still needed
 to verify the complete Docker compatibility job and publish release evidence.
+
+## v0.1.6 release preparation (2026-12-05)
+
+Prepared platform, package, CLI fallback, installer template, and Docker image
+defaults for v0.1.6. This release includes the plugin-lock rerun fix committed
+after the v0.1.5 tag. Version consistency, installer asset, release metadata,
+Compose configuration, formatting, lint, typecheck, production build, and
+isolated API plugin tests passed on Node.js 24. PostgreSQL integration tests,
+Playwright E2E, and the tagged Docker readiness job still require CI. The
+release remains untagged and unpublished until the operator creates the
+v0.1.6 tag and its compatibility workflow completes.
