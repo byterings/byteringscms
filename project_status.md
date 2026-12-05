@@ -426,7 +426,9 @@ None.
 - PostgreSQL-backed tests use a disposable PostgreSQL 17 Docker container on a
   dedicated port and are stopped after each verification run. No other local
   database is used by these tests.
-- Remote GitHub Actions have not yet been exercised for the v0.1.4 release.
+- The v0.1.4 tagged compatibility run failed in native Node.js 25. The v0.1.5
+  branch CI run passed on Node.js 24 and 25; a successful v0.1.5 tagged release
+  compatibility run is still required.
 
 ## v0.1.4 release verification (2026-12-04)
 
@@ -442,5 +444,17 @@ separately using PostgreSQL 18 client tools against the disposable PostgreSQL
 17 server. Release-version and standalone installer asset checks passed.
 Production and loopback-local Docker Compose stacks both built from source,
 reached API readiness, and loaded `cms-publishing@1.0.0`; their disposable
-containers and volumes were removed after verification. The tagged GitHub
-Actions compatibility and image publication run remains pending.
+containers and volumes were removed after verification. The v0.1.4 tagged
+GitHub Actions run failed in its native Node.js 25 matrix job, so image and
+compatibility evidence publication did not complete.
+
+## Release plugin lock rerun fix (2026-12-05)
+
+The release compatibility workflow generated `.bytecontent/plugins.lock.json`
+with exclusive-create mode even though the repository already tracks that lock.
+The lock-generation script now accepts and verifies an identical plugin pin,
+preserves unrelated plugin entries, and atomically updates a stale requested
+pin. Repeated invocation passed against both the tracked lock and a temporary
+lock containing an outdated plugin pin plus an unrelated entry. Script
+formatting and lint passed. A fresh tagged GitHub release run is still needed
+to verify the complete Docker compatibility job and publish release evidence.
