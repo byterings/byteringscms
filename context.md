@@ -16,7 +16,8 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
 - **Backend:** NestJS + TypeScript modular monolith (`apps/api`), REST
   `/api/v1`, OpenAPI contract.
 - **Frontend:** Next.js Admin Studio (`apps/admin`), a client of the same
-  API. Customer frontends are independent and use the API/SDK.
+  API. Customer frontends use the REST API or the TypeScript SDK. The SDK
+  provides a tenant-scoped public client for anonymous published reads.
 - **Database:** PostgreSQL. Relational tables for system data; JSONB
   `records.data` for working metadata-managed values and
   `records.published_data` for the immutable public snapshot, with a separate
@@ -32,9 +33,12 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
   supported ranges separately from CI-tested combinations (ADR-029).
   CLI and installer packages accept Node.js major 24 or later; exact Node
   majors remain separately listed in release compatibility evidence.
-  Docker updates must verify the release report, save database/media backups,
-  ask before migration-bearing rollout, and check readiness. Native updates
-  remain an operator-managed Git/runtime workflow. Plugin discovery uses a
+  A numeric release tag identifies the source, versioned Docker images and npm
+  packages. Published-artifact verification exercises install, upgrade and
+  restore. Docker updates verify the release report, ask before downtime and
+  migrations, stop the API for the database and media backup, and check
+  readiness after startup. Native updates remain an operator-managed
+  Git/runtime workflow. Plugin discovery uses a
   bundled, schema-validated static catalog; a listing is not installable or
   tested unless it has an immutable artifact digest and matching evidence.
   Native local plugin installs are version/digest-pinned and checked by the API

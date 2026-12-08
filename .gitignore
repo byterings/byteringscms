@@ -43,3 +43,6 @@ desktop.ini
 !.vscode/extensions.json
 !.vscode/settings.json
 *.swp
+
+# Local update lock
+.bytecontent-update.lock

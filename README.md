@@ -1011,6 +1011,36 @@ non-superuser roles.
 
 ### SDK and CLI
 
+Install the SDK in the website or service consuming ByteContent.
+
+```bash
+npm install @byterings-dev/sdk@0.1.7
+```
+
+Use the public client to render published records without an API key. For
+example, a Next.js App Router server component can list published articles.
+Use your tenant slug and the public field keys defined in Studio.
+
+```tsx
+import { createPublicClient } from '@byterings-dev/sdk';
+
+const cms = createPublicClient({
+  baseUrl: 'https://cms.example.com',
+  tenantSlug: 'acme',
+});
+
+export default async function ArticlesPage() {
+  const { data: articles } = await cms.records<{ title: string }>('article').list();
+  return (
+    <ul>
+      {articles.map(({ id, data }) => <li key={id}>{data.title}</li>)}
+    </ul>
+  );
+}
+```
+
+Use the authenticated client for server-side access requiring an API key.
+
 ``` ts
 import { createClient } from '@byterings-dev/sdk';
 

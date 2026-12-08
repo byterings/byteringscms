@@ -2,11 +2,14 @@
 
 Two supported paths: **Docker Compose** (recommended for servers) and a
 **native** install (Node.js + PostgreSQL) for environments without Docker.
+See the [beta support matrix](releases.md#beta-support) for tested platforms,
+upgrade guidance, and how to report an issue.
 
 ## 1. Docker Compose
 
-Requirements: Node.js 24 or later and Docker Engine with Compose v2. Server mode
-also needs a public DNS name pointing to the server and ports 80/443 open.
+Requirements: Node.js 24 or later and Docker Engine with Compose v2. The beta
+server images target Linux x86-64. Server mode also needs a public DNS name
+pointing to the server and ports 80/443 open.
 
 The published installer defaults to local mode. It creates an editable source
 project and builds the API and Admin Studio from that source with Docker
@@ -41,8 +44,8 @@ After setup in multi-tenant mode, platform administrators can open **Tenants**
 in the Admin Studio sidebar and add organizations. The current administrator
 becomes the owner of each new tenant and is switched into it automatically.
 
-The server mode remains image-based and expects a public domain, DNS pointing
-to the host, and ports 80/443 open.
+Server mode uses the HTTPS origin of the configured domain for invitation and
+reset links. Set `APP_PUBLIC_URL` explicitly if clients use a different URL.
 
 To install from a repository checkout instead, the guided production path is:
 

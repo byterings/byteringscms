@@ -27,7 +27,7 @@ export function makeEnvironment(
   const values = {
     BYTECONTENT_VERSION: version,
     COMPOSE_PROJECT_NAME: projectName,
-    ...(mode === 'server' && domain ? { DOMAIN: domain } : {}),
+    ...(mode === 'server' && domain ? { DOMAIN: domain, APP_PUBLIC_URL: `https://${domain}` } : {}),
     ADMIN_PORT: '3000',
     POSTGRES_PASSWORD: makeSecret(),
     APP_DB_PASSWORD: makeSecret(),

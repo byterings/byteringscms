@@ -26,6 +26,7 @@ describe('create-bytecontent configuration', () => {
   it('generates HTTPS configuration for a server domain', () => {
     const config = makeEnvironment('0.1.0', 'server', 'my-cms', 'cms.example.com');
     expect(config).toContain('DOMAIN="cms.example.com"');
+    expect(config).toContain('APP_PUBLIC_URL="https://cms.example.com"');
     expect(config).toContain('COMPOSE_PROJECT_NAME="my-cms"');
     expect(config).toContain('COOKIE_SECURE="true"');
   });

@@ -44,7 +44,20 @@ installation before moving it to another host.
 
 ## Updates and recovery
 
-Changing `BYTECONTENT_VERSION` in the selected env file and running `docker
-compose ... pull` followed by `docker compose ... up -d` updates the images.
-Before updating a live installation, create and verify database and media
-backups. Keep the database and media volumes together.
+For a server using local media storage, install the operator CLI and choose
+the supported target version from the release notes:
+
+```bash
+npm install --global @byterings-dev/cli
+bytecontent doctor
+bytecontent update --mode docker --version X.Y.Z
+```
+
+Schedule a maintenance window and pause external jobs that write to the
+database. The updater takes database and media backups before applying
+migrations. Retain an off-server copy of the backup and test recovery before
+updating a live installation. If the old image cannot use the migrated
+database, restore the database and media together.
+
+See the [installation and recovery runbooks](https://github.com/byterings/byteringscms/tree/dev/docs/operations)
+for the manual procedure used by source and object-storage installations.

@@ -1,5 +1,23 @@
 # Releases and compatibility evidence
 
+## Beta support
+
+ByteContent uses one numeric release tag across GitHub, GHCR, and npm.
+v0.1.7 is the self-hosted beta candidate. Use the same installer and platform
+version when following the installation guide.
+
+| Surface | Beta support |
+| --- | --- |
+| Prebuilt server images | Linux x86-64, Docker Engine with Compose v2, and PostgreSQL 17 bundled in Compose. Node.js 24 runs inside the images. |
+| Editable Docker project | Docker Compose builds from the scaffolded source. Use Node.js 24 for the installer. |
+| Native checkout | Node.js 24 and PostgreSQL 17. Check the release report for additional tested runtime versions. |
+| SDK and CLI | TypeScript SDK and CLI on Node.js 24 or later. Native release CI exercises Nodes 24 and 25. |
+
+Report issues on [GitHub](https://github.com/byterings/byteringscms/issues).
+Include the release version, deployment mode, OS and architecture, relevant
+output from `bytecontent doctor --json`, and steps to reproduce. Remove
+credentials and private content from logs.
+
 Platform releases are tagged `vX.Y.Z`, matching
 `packages/cli/release-support.json`. Before a release tag is created:
 
@@ -27,7 +45,18 @@ release if the tag was pushed directly, or replaces its assets if the release
 already exists. The report distinguishes
 actual passing test combinations from the open-ended Node.js support floor.
 The workflow then publishes
-versioned API and Admin images to GHCR.
+versioned API and Admin images to GHCR. When npm publishing is enabled, the
+`verify-published` job installs the exact npm versions in a fresh directory,
+builds the editable install, and starts the public GHCR images through the
+server installer. It exercises login, public content and media, the SDK, SMTP
+link delivery, scheduled publishing, and tenant isolation. It also upgrades
+a populated v0.1.6 installation, forces a failed rollout, and restores the
+updater backup into an empty database and media directory. Review that job
+before announcing the release. It uses a loopback HTTPS host and a test
+certificate. Confirm DNS and publicly trusted TLS on the actual server.
+
+Pull request CI checks the native installer against an unmigrated database
+and installs locally packed npm artifacts in a fresh consumer directory.
 
 The first GHCR release packages must be made public in GitHub Packages before
 `create-bytecontent` can install them without a registry login. Set the
@@ -48,19 +77,23 @@ combination.
 ## Updating a Docker installation
 
 Run `bytecontent update --mode docker --version X.Y.Z` from the installation
-directory. The CLI downloads the tagged compatibility report and refuses a
-release without passing Docker evidence for a supported runtime/database
-combination. It then writes checksummed database and media backups under
-`backups/`, asks before changing the image pin (the API runs migrations on
-startup), pulls and starts the target release, and checks the public readiness
-endpoint. Keep the backup outside the server before deleting or replacing the
-installation. If startup fails, the CLI restores the previous image pin and
-attempts to restart it; database migrations may not be reversible, so restore
-the pre-update backup if the old release cannot use the migrated database.
-The backup manifest uses the same database/media format as
-`docs/operations/backup-restore.md`; restore into an empty database and storage
-directory with `scripts/restore.mjs`, then point the Compose services at those
-restored locations before restarting.
+directory. Use a maintenance window and pause scheduled publishing or other
+external jobs that write to the database. The CLI checks the compatibility
+report and asks for confirmation. It pulls the target images, stops the API,
+and writes checksummed database and local media backups under `backups/`.
+It then changes the image pin, starts the target release (which applies
+migrations), and checks readiness. Resume scheduled jobs after the checks
+pass. Keep a copy of the backup off the server. Installations using S3 need a
+separate object-store backup and the manual update procedure.
+
+If startup fails, the CLI restores the previous image pin and checks whether
+the previous release comes back. Database migrations may require restoring
+the pre-update backup even after the image pin is restored. Use
+`scripts/restore.mjs` to restore into an empty database and media directory,
+then point the Compose services at the recovered data. Give the API container
+user write access to restored local media before resuming uploads. If an
+interrupted CLI leaves `.bytecontent-update.lock`, confirm no update is
+running and check the image pin and service status before removing it.
 
 For a native source checkout, use `bytecontent update:guide` for runtime and
 CLI commands. Review the release notes, ensure the working tree is clean, take
@@ -78,10 +111,9 @@ the latest GitHub release and falls back to its bundled catalog when offline.
 Each publishable entry needs publisher and
 repository details, declared capabilities, an immutable artifact URL and
 SHA-256 digest, plus the exact tested platform and Node.js versions. Releases
-without a compatibility report are not described as tested. The
-`cms-publishing` sample is listed without a release artifact; it is present in
-the source checkout, but it is not remotely installable or updatable from the
-CLI yet. Release CI packages first-party plugin source in a JSON artifact,
+without a compatibility report are not described as tested. v0.1.6 published
+the `cms-publishing` sample with a digest and compatibility evidence.
+Release CI packages first-party plugin source in a JSON artifact,
 records its SHA-256 digest and links the per-runtime plugin evidence to the
 platform report. The npm release package includes that release's generated
 catalog; future CLIs refresh the catalog from the latest GitHub release.

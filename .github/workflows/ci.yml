@@ -101,6 +101,26 @@ jobs:
       - name: End-to-end tests
         run: pnpm --filter @byterings-dev/admin test:e2e
 
+      - name: Verify the native installer against an unmigrated database
+        if: matrix.node == 24
+        run: |
+          test ! -e .env
+          trap 'if test -f .env; then unlink .env; fi' EXIT
+          export DATABASE_URL="${TEST_DATABASE_URL%/*}/byterings_dev"
+          export BYTECONTENT_SMOKE_PROMPTS
+          BYTECONTENT_SMOKE_PROMPTS=$(node -e 'console.log(JSON.stringify([
+            ["PostgreSQL application-role connection URL (input hidden)", process.env.DATABASE_URL],
+            ["Apply pending database migrations now? This changes the configured database. [y/N]", "y"],
+          ]))')
+          python3 .github/scripts/answer-prompts.py node packages/cli/dist/index.js install --mode source
+          pnpm db:status
+
+      - name: Verify release tarballs in a clean consumer project
+        if: matrix.node == 24
+        run: |
+          pnpm exec eslint .github/scripts/smoke-release.mjs
+          node .github/scripts/smoke-release.mjs --packed --packages-only
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

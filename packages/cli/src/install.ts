@@ -69,7 +69,6 @@ export async function askSecret(question: string): Promise<string> {
   if (!process.stdin.isTTY || !process.stdin.setRawMode) {
     throw new Error(`${question} must be entered in an interactive terminal.`);
   }
-  process.stdout.write(`${question}: `);
   process.stdin.setRawMode(true);
   process.stdin.resume();
   process.stdin.setEncoding('utf8');
@@ -104,6 +103,7 @@ export async function askSecret(question: string): Promise<string> {
     };
     process.stdin.on('data', onData);
     process.stdin.once('close', onClose);
+    process.stdout.write(`${question}: `);
   });
 }
 
@@ -116,12 +116,13 @@ export function run(
   args: string[],
   cwd: string,
   env = process.env,
+  input?: string,
 ): Promise<void> {
   return new Promise((resolveRun, reject) => {
     const child = spawn(command, args, {
       cwd,
       env,
-      stdio: 'inherit',
+      stdio: input === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'],
       shell: process.platform === 'win32',
     });
     child.once('error', () => reject(new Error(`Could not start ${command}. Is it installed?`)));
@@ -130,6 +131,10 @@ export function run(
         ? resolveRun()
         : reject(new Error(`${command} exited with status ${code ?? 'unknown'}`)),
     );
+    if (input !== undefined && child.stdin) {
+      child.stdin.once('error', reject);
+      child.stdin.end(input);
+    }
   });
 }
 
@@ -149,7 +154,24 @@ export async function installSource(rootPath: string): Promise<void> {
     throw new Error('The database URL must use postgresql://.');
   }
   console.log(`Checking database connection: ${maskDatabaseUrl(databaseUrl)}`);
-  await run('pnpm', ['db:status'], root, { ...process.env, DATABASE_URL: databaseUrl });
+  const databaseEnv = { ...process.env, DATABASE_URL: databaseUrl };
+  await run(
+    'pnpm',
+    [
+      '--filter',
+      '@byterings-dev/api',
+      'exec',
+      'prisma',
+      'db',
+      'execute',
+      '--schema',
+      'prisma/schema.prisma',
+      '--stdin',
+    ],
+    root,
+    databaseEnv,
+    'SELECT 1;\n',
+  );
 
   const config = serializeEnvironment({
     NODE_ENV: 'development',
@@ -170,7 +192,7 @@ export async function installSource(rootPath: string): Promise<void> {
     console.log('No migrations were applied. Run `bytecontent migrate` after reviewing .env.');
     return;
   }
-  await run('pnpm', ['db:deploy'], root, { ...process.env, DATABASE_URL: databaseUrl });
+  await run('pnpm', ['db:deploy'], root, databaseEnv);
   console.log(
     'Installation files and database are ready. Run `bytecontent start`, then `bytecontent setup`.',
   );
@@ -185,6 +207,7 @@ export async function installDocker(rootPath: string): Promise<void> {
     throw new Error('Enter a valid domain name without a scheme or path.');
   const contents = serializeEnvironment({
     DOMAIN: domain,
+    APP_PUBLIC_URL: `https://${domain}`,
     POSTGRES_PASSWORD: makeSecret(),
     APP_DB_PASSWORD: makeSecret(),
     SETUP_TOKEN: makeSecret(),
