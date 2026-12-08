@@ -239,3 +239,33 @@ export class PlatformClient {
 export function createClient(options: ClientOptions): PlatformClient {
   return new PlatformClient(options);
 }
+
+/** Anonymous, read-only access to published records from one tenant. */
+export function createPublicClient(
+  options: Pick<ClientOptions, 'baseUrl' | 'fetch'> & {
+    tenantSlug: string;
+  },
+) {
+  const client = new PlatformClient({ baseUrl: options.baseUrl, fetch: options.fetch });
+  const tenantPath = `/public/${encodeURIComponent(options.tenantSlug)}`;
+
+  return {
+    records<T extends Record<string, unknown> = Record<string, unknown>>(entityKey: string) {
+      const path = `${tenantPath}/entities/${encodeURIComponent(entityKey)}/records`;
+      return {
+        list: (query: Omit<ListOptions, 'deleted'> = {}): Promise<Page<TypedRecord<T>>> =>
+          client.request('GET', path, { query: listQuery(query) }),
+        get: async (id: string, query: { fields?: string[]; expand?: string[] } = {}) =>
+          (
+            await client.request<{ data: TypedRecord<T> }>(
+              'GET',
+              `${path}/${encodeURIComponent(id)}`,
+              {
+                query: { fields: query.fields?.join(','), expand: query.expand?.join(',') },
+              },
+            )
+          ).data,
+      };
+    },
+  };
+}

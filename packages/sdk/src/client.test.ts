@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createClient, listQuery, PlatformError } from './client';
+import { createClient, createPublicClient, listQuery, PlatformError } from './client';
 import { generateTypes } from './codegen';
 
 function reply(status: number, body?: unknown): Response {
@@ -97,6 +97,31 @@ describe('PlatformClient', () => {
     const ids: string[] = [];
     for await (const record of client.iterate('product', { pageSize: 1 })) ids.push(record.id);
     expect(ids).toEqual(['r1', 'r2', 'r3']);
+  });
+});
+
+describe('createPublicClient', () => {
+  it('reads published records through anonymous tenant routes', async () => {
+    const item = { id: 'record-id', data: { title: 'Published' } };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(reply(200, { data: [item], meta: { total: 1 } }))
+      .mockResolvedValueOnce(reply(200, { data: item }));
+    const articles = createPublicClient({
+      baseUrl: 'https://cms.test',
+      tenantSlug: 'demo',
+      fetch: fetchImpl,
+    }).records<{ title: string }>('article');
+    expect((await articles.list({ fields: ['title'], pageSize: 10 })).data).toEqual([item]);
+    expect(await articles.get(item.id)).toEqual(item);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(String(url)).toBe(
+      'https://cms.test/api/v1/public/demo/entities/article/records?pageSize=10&fields=title',
+    );
+    expect(init.headers).not.toHaveProperty('authorization');
+    expect(String(fetchImpl.mock.calls[1]![0])).toBe(
+      'https://cms.test/api/v1/public/demo/entities/article/records/record-id',
+    );
   });
 });
 

@@ -17,7 +17,10 @@ import { createTar } from './lib/tar.mjs';
 const root = resolve(import.meta.dirname, '..');
 const output = join(root, 'packages/create-bytecontent/templates/source-project.tar.gz');
 const includedRootFiles = new Set([
+  '.dockerignore',
   '.gitignore',
+  '.npmrc',
+  '.nvmrc',
   'LICENSE',
   'package.json',
   'pnpm-lock.yaml',

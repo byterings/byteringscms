@@ -55,7 +55,6 @@ async function askSecret(question: string): Promise<string> {
   if (!process.stdin.isTTY || !process.stdin.setRawMode) {
     throw new Error(`${question} must be entered in an interactive terminal.`);
   }
-  process.stdout.write(`${question}: `);
   process.stdin.setRawMode(true);
   process.stdin.resume();
   process.stdin.setEncoding('utf8');
@@ -90,6 +89,7 @@ async function askSecret(question: string): Promise<string> {
     };
     process.stdin.on('data', onData);
     process.stdin.once('close', onClose);
+    process.stdout.write(`${question}: `);
   });
 }
 
@@ -131,6 +131,9 @@ async function runDocker(
     'SETUP_TOKEN',
     'TENANCY_MODE',
     'COOKIE_SECURE',
+    'APP_PUBLIC_URL',
+    'SMTP_URL',
+    'MAIL_FROM',
     'LOG_LEVEL',
     'STORAGE_DRIVER',
     'S3_BUCKET',
@@ -471,10 +474,14 @@ async function main(): Promise<void> {
   const envPath = join(directory, options.mode === 'local' ? '.env' : '.env.production');
   await chmod(envPath, 0o600);
   if (options.mode === 'server')
-    await writeFile(join(directory, '.gitignore'), '.env\n.env.production\nbackups/\nstorage/\n', {
-      encoding: 'utf8',
-      flag: 'wx',
-    });
+    await writeFile(
+      join(directory, '.gitignore'),
+      '.env\n.env.production\n.bytecontent-update.lock\nbackups/\nstorage/\n',
+      {
+        encoding: 'utf8',
+        flag: 'wx',
+      },
+    );
   await writeFile(
     join(directory, '.bytecontent-install.json'),
     `${JSON.stringify({ deployment: options.mode === 'local' ? 'source-docker' : 'docker-server', version: releaseInfo.platformVersion }, null, 2)}\n`,

@@ -364,58 +364,33 @@ database operations.
 ---
 
 ## In Progress
-- R-1001: Support policy schema, CLI version reporting, and a release-tag
-  compatibility evidence workflow are implemented. The workflow needs a
-  tagged GitHub release run before it can provide live evidence.
-- R-1002/R-1003: Guided native source and Docker installers are implemented.
-  The standalone installer now scaffolds editable source for local Docker runs;
-  server deployments use prebuilt versioned images. Public npm/registry setup
-  and Docker-host release runs remain external release steps.
-- R-1004: Initial `version` and `doctor` commands are implemented. Migration
-  state and full update diagnostics remain to be added.
-- R-1005: Docker `update --version` now requires a passing release report,
-  captures database and media backups with SHA-256 metadata, asks before the
-  migration-bearing rollout, and checks readiness. If rollout fails it restores
-  the prior image pin and attempts to restart the prior containers; database
-  migrations still need backup restore if they are incompatible with that image.
-  Native checkout updates remain documented operator steps.
-- R-1006: `update:guide` shows Node.js and npm CLI update commands. npm
-  publication still requires the release workflow and external npm credentials.
-- R-1101/R-1201/R-1202: Plugin artifact and compatibility schemas, release
-  evidence, and a static catalog are implemented. The CLI refreshes the latest
-  GitHub release catalog when online; marketplace commands search/show the
-  publisher, capabilities, tested versions and artifact digest. Marketplace
-  install/update verify the pinned digest and the exact compatibility report.
-- R-1102: Native and Docker installations can install/update a reviewed local
-  plugin directory after an explicit trust prompt. The CLI rejects symlink
-  entries, stages file replacement, records version/digest pins, and verifies
-  later edits. The API verifies locked plugin content/version before loading;
-  Compose bind mounts persist plugin files and pins. Release CI packages the
-  first-party plugin and produces per-matrix compatibility evidence. The API
-  test also loads the sample plugin from a digest-pinned directory and exercises
-  its publishing hook. Marketplace installation detects the connected PostgreSQL
-  major before selecting a tested plugin release.
+- R-1001–R-1003 and R-1006: Release metadata, compatibility evidence, the
+  native installer, the editable and server Docker installers, and npm
+  distribution are implemented. The v0.1.6 tagged run published the GitHub
+  release, public GHCR images, and all four npm packages. v0.1.7 adds checks
+  in PR CI for an unmigrated native install and clean npm tarball consumption,
+  plus a published-artifact smoke job on the tag workflow.
+- R-1004: `version` and `doctor` report runtime, installation, readiness, and
+  plugin integrity. Migration state and full diagnostics remain pending.
+- R-1005: The server Docker updater checks compatibility, pulls before
+  downtime, stops the API for a database and local media backup, applies
+  migrations on startup, and verifies readiness. It serializes updates per
+  installation and checks readiness again if it restores the previous image
+  pin. A migration can still require restoring the backup. Native and
+  object-store-backed upgrades use the documented operator procedure.
+- R-1101–R-1103 and R-1201–R-1202: v0.1.6 published the digest-pinned first-party
+  plugin, catalog, and compatibility report. The CLI validates local plugin
+  directories and uses digest and exact compatibility checks when installing
+  or updating plugins from the release catalog. The API checks the locked
+  digest and version before loading the plugin.
 
 ## Pending
-- R-1001–R-1004: Release CI evidence, installers, doctor, and package
-  publishing remain dependent on a tagged CI release, Docker host, npm token,
-  and public GHCR image visibility.
-- R-1102–R-1103: First tagged plugin artifact/report release and CI execution
-  remain unverified until a release runs.
-- R-1202–R-1203: A browser-based marketplace, publisher identity/review,
-  independent signing, moderation and revocation operations remain pending.
-- Final logo and brand colours to replace the starter brand in `docs/brand/` and the Admin Studio tokens.
-- First SaaS pilot (Phase 9 stage 2/3 infrastructure).
-- Run a production Compose build/start on a Docker host (the local CLI exists,
-  but the daemon is inaccessible in this environment).
-- Merge `dev` into `main` and push when approved.
-
-The lifecycle roadmap is planned in ADR-029. Compatibility claims must be
-backed by release CI evidence; registry listings and semver ranges alone do
-not establish that a combination was tested. Installation, Docker updates and
-the CLI marketplace lifecycle are implemented but need a tagged release and
-Docker-host execution for operational confirmation. The browser marketplace
-and publisher review/signing operations remain pending.
+- Run the v0.1.7 tagged release and its published-artifact smoke job. Confirm
+  public DNS and certificate issuance on the target deployment host.
+- R-1202–R-1203: Browser marketplace, publisher identity/review, independent
+  signing, moderation, and revocation operations.
+- ARM64 prebuilt images, final product branding, and the first hosted SaaS
+  pilot are outside the v0.1.7 self-hosted beta.
 
 ## Blockers
 None.
@@ -467,5 +442,36 @@ after the v0.1.5 tag. Version consistency, installer asset, release metadata,
 Compose configuration, formatting, lint, typecheck, production build, and
 isolated API plugin tests passed on Node.js 24. PostgreSQL integration tests,
 Playwright E2E, and the tagged Docker readiness job still require CI. The
-release remains untagged and unpublished until the operator creates the
-v0.1.6 tag and its compatibility workflow completes.
+[v0.1.6 tag workflow](https://github.com/byterings/byteringscms/actions/runs/47518710411)
+subsequently passed and published the release, compatibility evidence, images,
+and npm packages.
+
+
+## v0.1.7 self-hosted beta candidate
+
+The native installer now uses a database connection probe that works before
+the first migration. Server installs default SMTP links to the configured
+HTTPS domain. The npm SDK adds `createPublicClient` for typed, anonymous
+access to published records. The release docs record the beta support
+matrix, customer install paths, and upgrade and restore procedure.
+
+Local validation passed on Node.js 24.23.0 and 25.6.1 with PostgreSQL 17,
+including the 173 API tests, the PostgreSQL restore drill, and all 14
+Playwright tests on each runtime. The guided native installer applied all
+13 migrations to an empty database. Both release Compose configurations
+reached readiness and loaded the pinned first-party plugin. Staged npm
+packages installed in a clean consumer folder, the editable Docker
+installer built and initialized its source project, and the server installer
+served published records and media through the SDK over HTTPS. The server
+smoke also checked invitation and password-reset delivery in a test inbox,
+scheduled publication, and tenant isolation.
+
+The server smoke started from the published v0.1.6 installer and images,
+mirrored into a local test registry. A forced candidate startup failure
+restored v0.1.6 and its readiness checks passed. A subsequent v0.1.7 upgrade
+preserved the owner account, published article and uploaded media. The
+checksummed updater backup restored all three into a separate empty
+database and media directory. Release report and plugin artifact generation,
+the production dependency audit and static GitHub Actions validation also
+passed locally. The tagged GitHub run will verify the actual published
+v0.1.7 artifacts.
