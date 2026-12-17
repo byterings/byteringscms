@@ -18,6 +18,10 @@ const root = resolve(import.meta.dirname, '..');
 const output = join(root, 'packages/create-bytecontent/templates/source-project.tar.gz');
 const includedRootFiles = new Set([
   '.dockerignore',
+  '.editorconfig',
+  '.prettierignore',
+  '.prettierrc.json',
+  'eslint.config.mjs',
   '.gitignore',
   '.npmrc',
   '.nvmrc',

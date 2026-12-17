@@ -11,13 +11,13 @@ Requirements: Node.js 24 or later and Docker Engine with Compose v2. The beta
 server images target Linux x86-64. Server mode also needs a public DNS name
 pointing to the server and ports 80/443 open.
 
-The published installer defaults to local mode. It creates an editable source
+Choose the local Docker mode in the installer, or select it with a flag. It creates an editable source
 project and builds the API and Admin Studio from that source with Docker
 Compose. PostgreSQL runs in a persistent Docker volume. No repository clone or
 public domain is needed:
 
 ```bash
-npx create-bytecontent@latest my-cms
+npx create-bytecontent@latest my-cms --mode local
 ```
 
 For a server deployment, choose server mode:
@@ -131,9 +131,36 @@ idempotent; it publishes due approved versions and removes stale schedules.
 
 ## 2. Native install
 
-Requirements: Node.js 24 or later, pnpm 10, PostgreSQL 17.x.
+Requirements: Node.js 24 or later and PostgreSQL 17.x. The installer uses
+pnpm 10 (via npm if it is not already installed). Create a dedicated database
+and login role without superuser or BYPASSRLS privileges. For example, as a
+PostgreSQL administrator, run in psql:
 
-The guided installer assumes that PostgreSQL and a non-superuser application
+```sql
+CREATE ROLE bytecontent_local LOGIN NOSUPERUSER NOBYPASSRLS;
+\password bytecontent_local
+CREATE DATABASE bytecontent_local OWNER bytecontent_local;
+```
+
+Generate and start an editable project using the npm installer:
+
+```bash
+npx create-bytecontent@latest my-cms --mode native
+```
+
+Choose the tenant mode, API and Studio ports, and database connection details
+or URL. The installer installs dependencies, builds the source, checks database
+access, and prompts before migrations. It creates the administrator once both
+services are ready. Keep the terminal open while developing, or stop it with
+Ctrl+C and restart the project with `pnpm dev` (or `npx pnpm@10 dev`).
+
+If setup is interrupted, rerun the same installer version with the same
+project folder. The installer reuses the existing root environment and does
+not recreate the administrator. Use `pnpm doctor` to inspect the installation.
+
+### Native repository checkout
+
+The guided source CLI installer assumes that PostgreSQL and a non-superuser application
 role already exist. From the repository root, run:
 
 ```bash

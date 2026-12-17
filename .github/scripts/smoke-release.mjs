@@ -1,7 +1,7 @@
 // Exercises the actual installer, CLI and SDK in a fresh consumer directory.
 // No command here uses an existing installation or database.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -20,9 +20,10 @@ const root = resolve(import.meta.dirname, '../..');
 const work = mkdtempSync(join(tmpdir(), 'bytecontent-release-smoke-'));
 const release = JSON.parse(readFileSync(join(root, 'packages/cli/release-support.json')));
 const version = release.platformVersion;
-const previous = '0.1.6';
+const previous = '0.1.7';
 const packagesOnly = process.argv.includes('--packages-only');
 const serverOnly = process.argv.includes('--server-only');
+const nativeOnly = process.argv.includes('--native-only');
 const packed = process.argv.includes('--packed');
 const localRegistry = process.env.BYTECONTENT_SMOKE_REGISTRY;
 const domain = 'localhost.localdomain';
@@ -517,8 +518,140 @@ async function verifyUpgrade(cli, project, sdk, content) {
   await waitFor(`${origin}/api/v1/health/ready`);
   await verifyContent(sdk, content);
   console.log(
-    'Verified v0.1.6 upgrade, failed rollout rollback, and restore of the updater backup.',
+    `Verified v${previous} upgrade, failed rollout rollback, and restore of the updater backup.`,
   );
+}
+
+async function verifyNativeInstaller(install) {
+  const database = `bytecontent-native-smoke-${projectId}`;
+  const dir = join(work, 'native-project');
+  const password = 'native-smoke-app-password';
+  const adminPort = '33181';
+  const apiPort = '34181';
+  const stopEnv = { BYTECONTENT_SMOKE_STOP_AFTER: 'Press Ctrl+C to stop the services.' };
+  command('docker', [
+    'run',
+    '--detach',
+    '--rm',
+    '--name',
+    database,
+    '-e',
+    'POSTGRES_PASSWORD=native-smoke-admin-password',
+    '-p',
+    '127.0.0.1::5432',
+    'postgres:17',
+  ]);
+  try {
+    const deadline = Date.now() + 60000;
+    for (;;) {
+      const result = spawnSync('docker', ['exec', database, 'pg_isready', '-h', '127.0.0.1'], {
+        stdio: 'ignore',
+      });
+      if (result.status === 0) break;
+      if (Date.now() >= deadline) throw new Error('Native smoke PostgreSQL did not become ready.');
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 1000));
+    }
+    command('docker', [
+      'exec',
+      database,
+      'psql',
+      '-U',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      `CREATE ROLE native_app LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS`,
+    ]);
+    command('docker', [
+      'exec',
+      database,
+      'psql',
+      '-U',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      'CREATE DATABASE native_cms OWNER native_app',
+    ]);
+    const address = output('docker', ['port', database, '5432/tcp']);
+    interactive(
+      install,
+      [dir],
+      [
+        ['Installation mode (native, local or server) [local]', 'native'],
+        ['Tenant mode (single or multi) [single]', 'multi'],
+        ['Admin Studio port [3000]', adminPort],
+        ['API port [4000]', apiPort],
+        ['PostgreSQL connection (details or url) [details]', 'details'],
+        ['Database host [localhost]', '127.0.0.1'],
+        ['Database port [5432]', address.split(':').at(-1)],
+        ['Database name [bytecontent]', 'native_cms'],
+        ['Database user [bytecontent]', 'native_app'],
+        ['Database password (input hidden)', password],
+        ['Require TLS for PostgreSQL? [y/N]', 'n'],
+        ['Apply pending database migrations and start the native CMS? [y/N]', 'y'],
+        ['Organization name', 'Beta'],
+        ['Organization slug [beta]', 'beta'],
+        ['Administrator name', 'Beta Owner'],
+        ['Administrator email', owner.email],
+        ['Administrator password (input hidden)', owner.password],
+      ],
+      work,
+      undefined,
+      stopEnv,
+    );
+    const envPath = join(dir, '.env');
+    const originalEnv = readFileSync(envPath, 'utf8');
+    assert.equal(parseEnv(originalEnv).TENANCY_MODE, 'multi');
+    assert.equal(parseEnv(originalEnv).ADMIN_PORT, adminPort);
+    assert.equal(parseEnv(originalEnv).PORT, apiPort);
+    assert.equal(
+      JSON.parse(readFileSync(join(dir, '.bytecontent-install.json'), 'utf8')).deployment,
+      'native',
+    );
+    assert.equal(existsSync(join(dir, '.git')), false);
+    assert.match(
+      JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts.dev,
+      /start --mode source/,
+    );
+    interactive(
+      install,
+      [dir],
+      [
+        [`Resume this ByteContent installation at ${dir}? [y/N]`, 'y'],
+        ['Apply pending database migrations and start the native CMS? [y/N]', 'y'],
+      ],
+      work,
+      undefined,
+      stopEnv,
+    );
+    assert.equal(readFileSync(envPath, 'utf8'), originalEnv);
+    const pnpmAvailable = spawnSync('pnpm', ['--version'], { stdio: 'ignore' }).status === 0;
+    const developer = pnpmAvailable
+      ? spawn('pnpm', ['dev'], { cwd: dir, stdio: 'ignore', detached: true })
+      : spawn('npm', ['exec', '--yes', '--package=pnpm@10.34.9', '--', 'pnpm', 'dev'], {
+          cwd: dir,
+          stdio: 'ignore',
+          detached: true,
+        });
+    const stopped = new Promise((resolveStop, reject) => {
+      developer.once('error', reject);
+      developer.once('exit', resolveStop);
+    });
+    try {
+      const studio = `http://localhost:${adminPort}`;
+      await waitFor(`${studio}/api/v1/health/ready`);
+      await session(owner, studio);
+    } finally {
+      if (developer.pid && developer.exitCode === null) process.kill(-developer.pid, 'SIGTERM');
+      await stopped;
+    }
+    console.log(
+      'Verified native project creation, migrations, first-admin setup, resume, and login after pnpm dev.',
+    );
+  } finally {
+    command('docker', ['stop', database]);
+  }
 }
 
 async function main() {
@@ -532,6 +665,9 @@ async function main() {
   assert.equal(output(install, ['--version']), version);
   assert.equal(JSON.parse(output(cli, ['version', '--json'])).platformVersion, version);
   assert.equal(typeof sdk.createPublicClient, 'function');
+
+  if (!serverOnly) await verifyNativeInstaller(install);
+  if (nativeOnly) return;
 
   if (!serverOnly) {
     const editable = project('local', 'source');

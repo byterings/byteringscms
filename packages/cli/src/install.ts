@@ -138,12 +138,72 @@ export function run(
   });
 }
 
-export async function installSource(rootPath: string): Promise<void> {
+interface NativeInstallOptions {
+  tenancyMode?: 'single' | 'multi';
+  skipMigrations?: boolean;
+  apiPort?: number;
+  adminPort?: number;
+  databaseDetails?: boolean;
+}
+
+async function askDatabaseUrl(details: boolean): Promise<string> {
+  if (!details) return askSecret('PostgreSQL application-role connection URL (input hidden)');
+  for (;;) {
+    const method = (await ask('PostgreSQL connection (details or url)', 'details')).toLowerCase();
+    if (method === 'url')
+      return askSecret('PostgreSQL application-role connection URL (input hidden)');
+    if (method !== 'details') {
+      console.log('Choose details or url.');
+      continue;
+    }
+    const host = await ask('Database host', 'localhost');
+    const port = await ask('Database port', '5432');
+    const database = await ask('Database name', 'bytecontent');
+    const user = await ask('Database user', 'bytecontent');
+    const password = await askSecret('Database password (input hidden)');
+    const ssl = await confirm('Require TLS for PostgreSQL?');
+    try {
+      const url = new URL(
+        `postgresql://${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port}`,
+      );
+      if (
+        !url.hostname ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash ||
+        (url.pathname && url.pathname !== '/') ||
+        !Number.isInteger(Number(port)) ||
+        Number(port) < 1 ||
+        Number(port) > 65535
+      )
+        throw new Error('Invalid database endpoint.');
+      url.username = encodeURIComponent(user);
+      url.password = encodeURIComponent(password);
+      url.pathname = '/' + encodeURIComponent(database);
+      if (ssl) url.searchParams.set('sslmode', 'require');
+      return url.toString();
+    } catch {
+      console.log('Invalid PostgreSQL host or port. Enter the connection details again.');
+    }
+  }
+}
+
+export async function installSource(
+  rootPath: string,
+  {
+    tenancyMode = 'single',
+    skipMigrations = false,
+    apiPort = 4000,
+    adminPort = 3000,
+    databaseDetails = false,
+  }: NativeInstallOptions = {},
+): Promise<void> {
   const root = resolve(rootPath);
   await access(join(root, 'pnpm-workspace.yaml'));
   await access(join(root, 'apps', 'api', 'prisma', 'schema.prisma'));
   const envPath = join(root, '.env');
-  const databaseUrl = await askSecret('PostgreSQL application-role connection URL (input hidden)');
+  const databaseUrl = await askDatabaseUrl(databaseDetails);
   let parsed: URL;
   try {
     parsed = new URL(databaseUrl);
@@ -170,22 +230,30 @@ export async function installSource(rootPath: string): Promise<void> {
     ],
     root,
     databaseEnv,
-    'SELECT 1;\n',
+    `DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user AND (rolsuper OR rolbypassrls)) THEN
+        RAISE EXCEPTION 'Use a PostgreSQL application role without superuser or BYPASSRLS privileges.';
+      END IF;
+    END $$;
+    `,
   );
 
   const config = serializeEnvironment({
     NODE_ENV: 'development',
-    PORT: '4000',
+    PORT: String(apiPort),
     LOG_FORMAT: 'pretty',
     DATABASE_URL: databaseUrl,
-    TENANCY_MODE: 'single',
-    CORS_ORIGINS: 'http://localhost:3000',
-    API_URL: 'http://localhost:4000',
-    ADMIN_URL: 'http://localhost:3000',
+    TENANCY_MODE: tenancyMode,
+    CORS_ORIGINS: `http://localhost:${adminPort}`,
+    API_URL: `http://localhost:${apiPort}`,
+    ADMIN_URL: `http://localhost:${adminPort}`,
+    APP_PUBLIC_URL: `http://localhost:${adminPort}`,
+    ADMIN_PORT: String(adminPort),
     SETUP_TOKEN: makeSecret(),
   });
   await writePrivateConfig(envPath, config);
   console.log('Wrote .env with mode 0600. Secret values are not printed.');
+  if (skipMigrations) return;
   if (
     !(await confirm('Apply pending database migrations now? This changes the configured database.'))
   ) {
@@ -295,17 +363,29 @@ export async function startServices(rootPath: string, mode: InstallMode): Promis
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });
-  const admin = spawn('pnpm', ['--filter', '@byterings-dev/admin', 'dev'], {
-    cwd: root,
-    env: {
-      ...common,
-      NODE_ENV: 'development',
-      API_URL: process.env.API_URL ?? 'http://localhost:4000',
-      PORT: process.env.ADMIN_PORT ?? '3000',
+  const admin = spawn(
+    'pnpm',
+    [
+      '--filter',
+      '@byterings-dev/admin',
+      'exec',
+      'next',
+      'dev',
+      '--port',
+      process.env.ADMIN_PORT ?? '3000',
+    ],
+    {
+      cwd: root,
+      env: {
+        ...common,
+        NODE_ENV: 'development',
+        API_URL: process.env.API_URL ?? 'http://localhost:4000',
+        PORT: process.env.ADMIN_PORT ?? '3000',
+      },
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
     },
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
+  );
   await new Promise<void>((resolveStart, reject) => {
     let stopping = false;
     const stop = () => {
