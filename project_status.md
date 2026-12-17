@@ -385,7 +385,7 @@ database operations.
   digest and version before loading the plugin.
 
 ## Pending
-- Run the v0.1.7 tagged release and its published-artifact smoke job. Confirm
+- Run the v0.1.8 tagged release and its published-artifact smoke job. Confirm
   public DNS and certificate issuance on the target deployment host.
 - R-1202–R-1203: Browser marketplace, publisher identity/review, independent
   signing, moderation, and revocation operations.
@@ -473,5 +473,28 @@ preserved the owner account, published article and uploaded media. The
 checksummed updater backup restored all three into a separate empty
 database and media directory. Release report and plugin artifact generation,
 the production dependency audit and static GitHub Actions validation also
-passed locally. The tagged GitHub run will verify the actual published
-v0.1.7 artifacts.
+passed locally. The v0.1.7 tagged GitHub run passed on rerun and verified the published artifacts.
+
+## v0.1.8 native project installer candidate
+
+The npm installer now prompts for native, local Docker, or server Docker mode.
+`create-bytecontent my-cms --mode native` extracts the version-matched editable
+project, installs dependencies using pnpm 10, builds the workspace, guides
+tenant mode, API and Studio port selection and PostgreSQL connection setup,
+asks before migrations, starts both services, and creates the first
+administrator. A reachable PostgreSQL 17 database and restricted application
+role are required. Native projects include a README, local development scripts
+and developer tooling configuration. The installer reuses the saved environment
+and skips administrator creation if setup has already completed.
+
+The v0.1.8 release versions are aligned locally. The release and PR smoke
+workflow now exercises the native installer from npm artifacts, including
+first-run setup, resume, and login after running the generated development
+command. Local verification passed on Node.js 25 with disposable PostgreSQL 17:
+the packed installer created a fresh native project, accepted individual
+database and custom port settings, applied all 13 migrations, created the
+owner, resumed without modifying its saved environment, and verified login
+after `pnpm dev`. The editable and server Docker scaffolds and Compose configuration also
+passed. Bootstrap of pnpm through npm passed with no global pnpm on PATH. Workspace formatting, lint, typecheck, release-version and installer
+asset checks passed, along with all 34 CLI and installer unit tests.
+Publication and the full tagged release matrix remain pending.

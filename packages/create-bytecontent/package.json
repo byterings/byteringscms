@@ -1,6 +1,6 @@
 {
   "name": "create-bytecontent",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "repository": {
     "type": "git",
     "url": "https://github.com/byterings/byteringscms.git",
@@ -10,7 +10,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "Create an editable ByteContent source project with Docker Compose",
+  "description": "Create a ByteContent project with Node.js or Docker Compose",
   "engines": {
     "node": ">=24"
   },

@@ -6,11 +6,14 @@ import { access, chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/prom
 import { spawn } from 'node:child_process';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
 import { setupRequestSchema, type SetupRequest } from '@byterings-dev/contracts';
 import { isValidDomain, makeEnvironment, supportsNodeMajor, type TenancyMode } from './config';
 
-type InstallMode = 'local' | 'server';
+type DockerMode = 'local' | 'server';
+type InstallMode = DockerMode | 'native';
 type DeploymentMode = 'source-docker' | 'docker-local' | 'docker-server' | 'docker-compose';
 
 function composeFiles(deployment: DeploymentMode): { envFile: string; composeFile: string } {
@@ -301,35 +304,264 @@ async function setupOwner(baseUrl: string, setupToken: string | undefined): Prom
   }
 }
 
-async function waitReady(baseUrl: string, mode: InstallMode): Promise<void> {
+async function waitReady(baseUrl: string, mode: InstallMode, signal?: AbortSignal): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
+    signal?.throwIfAborted();
     try {
+      const timeout = AbortSignal.timeout(3000);
       const response = await fetch(new URL('/api/v1/health/ready', baseUrl), {
-        signal: AbortSignal.timeout(3000),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
       if (response.ok) return;
     } catch {
       // DNS, certificate issuance, and the first migration can take a moment.
     }
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 2000));
+    await delay(2000, undefined, { signal });
   }
   throw new Error(
-    mode === 'local'
-      ? `${baseUrl} did not become ready. Check Docker Compose logs, then rerun the installer to resume.`
-      : `${baseUrl} did not become ready. Check DNS and ports 80/443, then rerun the installer to resume.`,
+    mode === 'native'
+      ? `${baseUrl} did not become ready. Check the service logs and rerun the installer to resume.`
+      : mode === 'local'
+        ? `${baseUrl} did not become ready. Check Docker Compose logs, then rerun the installer to resume.`
+        : `${baseUrl} did not become ready. Check DNS and ports 80/443, then rerun the installer to resume.`,
   );
+}
+
+async function askInstallMode(): Promise<InstallMode> {
+  console.log(
+    'Installation modes: native (Node.js + PostgreSQL), local (Docker), server (Docker + HTTPS).',
+  );
+  for (;;) {
+    const mode = (await ask('Installation mode (native, local or server)', 'local')).toLowerCase();
+    if (mode === 'native' || mode === 'local' || mode === 'server') return mode;
+    console.log('Choose native, local, or server.');
+  }
+}
+
+function runNative(
+  command: string,
+  args: string[],
+  directory: string,
+  env = process.env,
+): Promise<void> {
+  return new Promise((resolveRun, reject) => {
+    const child = spawn(command, args, {
+      cwd: directory,
+      env,
+      stdio: 'inherit',
+      shell: process.platform === 'win32' && (command === 'pnpm' || command === 'npm'),
+    });
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      if (code === 0) resolveRun();
+      else
+        reject(
+          new Error(
+            `${command} exited with status ${code ?? 'unknown'}. Rerun the installer to resume.`,
+          ),
+        );
+    });
+  });
+}
+
+async function ensurePortAvailable(port: number): Promise<void> {
+  await new Promise<void>((resolvePort, reject) => {
+    const server = createServer();
+    server.once('error', () =>
+      reject(
+        new Error(
+          `Port ${port} is unavailable. Stop the service using it, then resume the installation.`,
+        ),
+      ),
+    );
+    server.listen(port, () => server.close((error) => (error ? reject(error) : resolvePort())));
+  });
+}
+
+async function askPort(label: string, fallback: number, otherPort?: number): Promise<number> {
+  for (;;) {
+    const port = Number(await ask(label, String(fallback)));
+    if (!Number.isInteger(port) || port < 1 || port > 65535 || port === otherPort) {
+      console.log(
+        'Choose an available TCP port between 1 and 65535, distinct from the other service.',
+      );
+      continue;
+    }
+    try {
+      await ensurePortAvailable(port);
+      return port;
+    } catch (error) {
+      console.log(error instanceof Error ? error.message : String(error));
+    }
+  }
+}
+
+async function startNative(directory: string, environment: NodeJS.ProcessEnv): Promise<void> {
+  const baseUrl = environment.ADMIN_URL ?? 'http://localhost:3000';
+  const child = spawn(
+    process.execPath,
+    ['packages/cli/dist/index.js', 'start', '--mode', 'source'],
+    {
+      cwd: directory,
+      env: environment,
+      stdio: 'inherit',
+      detached: process.platform !== 'win32',
+    },
+  );
+  const controller = new AbortController();
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    controller.abort();
+    if (child.pid === undefined) return;
+    try {
+      if (process.platform === 'win32') child.kill();
+      else process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      // The services may have already exited.
+    }
+  };
+  const exited = new Promise<void>((resolveExit, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      controller.abort();
+      if (stopping) resolveExit();
+      else reject(new Error(`Native services stopped unexpectedly (${code ?? 'signal'}).`));
+    });
+  });
+  // Attach a rejection handler before waiting for readiness or requesting input.
+  void exited.catch(() => undefined);
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  try {
+    console.log('Waiting for the local CMS and database readiness.');
+    await Promise.race([waitReady(baseUrl, 'native', controller.signal), exited]);
+    if (stopping) return;
+    await setupOwner(baseUrl, environment.SETUP_TOKEN);
+    console.log(`ByteContent is ready at ${baseUrl}. Sign in at ${baseUrl}/login.`);
+    console.log(
+      'Press Ctrl+C to stop the services. Run pnpm dev inside the project to start again.',
+    );
+    await exited;
+  } catch (error) {
+    if (!stopping) throw error;
+  } finally {
+    stop();
+    await exited.catch(() => undefined);
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+  }
+}
+
+async function installNative(directory: string, resume: boolean): Promise<void> {
+  if (!(await commandWorks('pnpm', ['--version']))) {
+    if (!(await commandWorks('npm', ['--version'])))
+      throw new Error('Native mode requires pnpm 10 or npm to run it.');
+    console.log('pnpm was not found. Preparing pnpm 10 with npm.');
+    await runNative(
+      'npm',
+      [
+        'exec',
+        '--yes',
+        '--package=pnpm@10.34.9',
+        '--',
+        'node',
+        __filename,
+        directory,
+        '--mode',
+        'native',
+      ],
+      process.cwd(),
+    );
+    return;
+  }
+  if (resume && !(await confirm(`Resume this ByteContent installation at ${directory}?`))) return;
+
+  if (!resume) {
+    await mkdir(directory, { recursive: true });
+    await extractSourceProject(directory);
+    const manifestPath = join(directory, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+      name: string;
+      version?: string;
+      scripts: Record<string, string>;
+    };
+    manifest.name = slugify(basename(directory)) || 'bytecontent';
+    manifest.version = releaseInfo.platformVersion;
+    manifest.scripts.dev = 'node packages/cli/dist/index.js start --mode source';
+    manifest.scripts.doctor = 'node packages/cli/dist/index.js doctor';
+    manifest.scripts.migrate = 'node packages/cli/dist/index.js migrate';
+    manifest.scripts.setup = 'node packages/cli/dist/index.js setup';
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const template = await readFile(join(__dirname, '..', 'templates', 'README-native.md'), 'utf8');
+    await writeFile(
+      join(directory, 'README.md'),
+      template.replaceAll('{{VERSION}}', releaseInfo.platformVersion),
+    );
+    await writeFile(
+      join(directory, '.bytecontent-install.json'),
+      `${JSON.stringify({ deployment: 'native', version: releaseInfo.platformVersion }, null, 2)}\n`,
+      { flag: 'wx' },
+    );
+    console.log(`Created editable ByteContent project at ${directory}.`);
+  }
+  const envPath = join(directory, '.env');
+  await runNative('pnpm', ['install', '--frozen-lockfile'], directory);
+  await runNative('pnpm', ['build'], directory);
+  if (
+    !(await access(envPath).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    const tenancyMode = await askTenancyMode();
+    const adminPort = await askPort('Admin Studio port', 3000);
+    const apiPort = await askPort('API port', 4000, adminPort);
+    console.log(
+      'Use a PostgreSQL 17 database and a dedicated login role. See the project README for database creation commands.',
+    );
+    await runNative(
+      process.execPath,
+      [
+        'packages/cli/dist/index.js',
+        'install',
+        '--mode',
+        'source',
+        '--tenancy-mode',
+        tenancyMode,
+        '--admin-port',
+        String(adminPort),
+        '--api-port',
+        String(apiPort),
+        '--skip-migrations',
+        '--database-details',
+      ],
+      directory,
+    );
+  }
+  const config = parseEnv(await readFile(envPath, 'utf8'));
+  if (!config.DATABASE_URL || !config.SETUP_TOKEN)
+    throw new Error('DATABASE_URL and SETUP_TOKEN are required in the native project .env.');
+  const environment = { ...process.env, ...config };
+  if (!(await confirm('Apply pending database migrations and start the native CMS?')))
+    return console.log('Setup paused. Rerun the same installer command to resume.');
+  await ensurePortAvailable(Number(config.PORT ?? 4000));
+  await ensurePortAvailable(Number(config.ADMIN_PORT ?? 3000));
+  await runNative('pnpm', ['db:deploy'], directory, environment);
+  await startNative(directory, environment);
 }
 
 function parseArgs(args: string[]): {
   directory: string;
   help: boolean;
   version: boolean;
-  mode: InstallMode;
+  mode: InstallMode | undefined;
 } {
   let directory = '';
   let help = false;
   let version = false;
-  let mode: InstallMode = 'local';
+  let mode: InstallMode | undefined;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === undefined) continue;
@@ -341,8 +573,8 @@ function parseArgs(args: string[]): {
       directory = value;
     } else if (arg === '--mode') {
       const value = args[++i];
-      if (value !== 'local' && value !== 'server')
-        throw new Error('--mode must be either "local" or "server".');
+      if (value !== 'local' && value !== 'server' && value !== 'native')
+        throw new Error('--mode must be "local", "server", or "native".');
       mode = value;
     } else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
     else if (!directory) directory = arg;
@@ -355,7 +587,7 @@ async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
     console.log(
-      'Usage: npx create-bytecontent [directory] [--mode local|server]\n\nCreates an editable ByteContent source project and runs it with Docker Compose at http://localhost:3000. Use --mode server for a prebuilt public-domain deployment.',
+      'Usage: npx create-bytecontent [directory] [--mode native|local|server]\n\nNative uses Node.js and PostgreSQL; local uses Docker Compose with editable source; server uses prebuilt images and a public domain.',
     );
     return;
   }
@@ -366,11 +598,6 @@ async function main(): Promise<void> {
   const nodeMajor = Number(process.versions.node.split('.')[0]);
   if (!supportsNodeMajor(nodeMajor))
     throw new Error(`Node.js 24 or later is required; current version is ${process.version}.`);
-  if (!(await commandWorks('docker', ['compose', 'version'])))
-    throw new Error('Docker Engine with Compose v2 is required.');
-  if (!(await commandWorks('docker', ['info', '--format', '{{.ServerVersion}}'])))
-    throw new Error('Docker daemon is unavailable or the current user lacks access.');
-
   const name = options.directory || (await ask('Installation directory', 'bytecontent'));
   const directory = resolve(process.cwd(), name);
   const projectName = slugify(basename(directory)) || 'bytecontent';
@@ -378,75 +605,97 @@ async function main(): Promise<void> {
     () => true,
     () => false,
   );
-  if (existing) {
-    const contents = await readdir(directory);
-    if (contents.length > 0) {
-      const markerPath = join(directory, '.bytecontent-install.json');
-      const marker = await readFile(markerPath, 'utf8')
-        .then((raw) => JSON.parse(raw) as { deployment?: DeploymentMode })
-        .catch(() => null);
-      if (!marker) throw new Error(`${directory} is not an installation; no files were changed.`);
-      let deployment: DeploymentMode =
-        marker.deployment === 'source-docker' ? 'source-docker' : deploymentMode(marker.deployment);
-      let migrated = false;
-      if (marker.deployment === 'docker-compose' && options.mode === 'local') {
-        const oldEnv = parseEnv(await readFile(join(directory, '.env.production'), 'utf8'));
-        const oldDomain = oldEnv.DOMAIN ?? 'the saved domain';
-        const answer = await confirm(
-          `This folder uses the older server install (${oldDomain}). Stop the server containers and switch this install to localhost mode? Credentials, image version, database, and media volumes will be kept.`,
-        );
-        if (!answer) {
-          console.log('No changes were made. Use --mode server to resume the saved server setup.');
-          return;
-        }
-        const hasLocalEnv = await access(join(directory, '.env')).then(
-          () => true,
-          () => false,
-        );
-        if (hasLocalEnv)
-          throw new Error('A local .env already exists; review this folder before converting it.');
-        await runDocker(directory, ['down'], 'docker-compose');
-        await convertLegacyScaffoldToLocal(directory);
-        deployment = 'docker-local';
-        migrated = true;
-      }
-      const { envFile } = composeFiles(deployment);
-      const environment = await readFile(join(directory, envFile), 'utf8')
-        .then(parseEnv)
-        .catch(() => null);
-      if (!environment) throw new Error(`${envFile} is missing or invalid; no files were changed.`);
-      const domain = environment.DOMAIN;
-      if (!isLocalDeployment(deployment) && (!domain || !isValidDomain(domain)))
-        throw new Error('Existing server installation has an invalid DOMAIN.');
-      const baseUrl = isLocalDeployment(deployment)
-        ? localBaseUrl(environment.ADMIN_PORT)
-        : `https://${domain}`;
-      if (!migrated && !(await confirm(`Resume this ByteContent installation at ${directory}?`)))
+  const hasContents = existing && (await readdir(directory)).length > 0;
+  const marker = hasContents
+    ? await readFile(join(directory, '.bytecontent-install.json'), 'utf8')
+        .then(
+          (raw) => JSON.parse(raw) as { deployment?: DeploymentMode | 'native'; version?: string },
+        )
+        .catch(() => null)
+    : null;
+  if (hasContents && !marker)
+    throw new Error(`${directory} is not an installation; no files were changed.`);
+  if (marker?.deployment === 'native' && options.mode && options.mode !== 'native')
+    throw new Error('This directory contains a native installation. Use --mode native.');
+  if (marker && marker.deployment !== 'native' && options.mode === 'native')
+    throw new Error(
+      'This directory contains a Docker installation. Choose a new directory for native mode.',
+    );
+  const mode =
+    marker?.deployment === 'native'
+      ? 'native'
+      : (options.mode ?? (marker ? 'local' : await askInstallMode()));
+  if (mode === 'native') {
+    if (marker && marker.version !== releaseInfo.platformVersion)
+      throw new Error(`Use create-bytecontent@${marker.version} to resume this native project.`);
+    await installNative(directory, Boolean(marker));
+    return;
+  }
+  if (!(await commandWorks('docker', ['compose', 'version'])))
+    throw new Error('Docker Engine with Compose v2 is required.');
+  if (!(await commandWorks('docker', ['info', '--format', '{{.ServerVersion}}'])))
+    throw new Error('Docker daemon is unavailable or the current user lacks access.');
+  if (marker) {
+    let deployment: DeploymentMode =
+      marker.deployment === 'source-docker' ? 'source-docker' : deploymentMode(marker.deployment);
+    let migrated = false;
+    if (marker.deployment === 'docker-compose' && mode === 'local') {
+      const oldEnv = parseEnv(await readFile(join(directory, '.env.production'), 'utf8'));
+      const oldDomain = oldEnv.DOMAIN ?? 'the saved domain';
+      const answer = await confirm(
+        `This folder uses the older server install (${oldDomain}). Stop the server containers and switch this install to localhost mode? Credentials, image version, database, and media volumes will be kept.`,
+      );
+      if (!answer) {
+        console.log('No changes were made. Use --mode server to resume the saved server setup.');
         return;
-      if (deployment === 'source-docker')
-        await runDocker(directory, ['up', '--build', '-d'], deployment);
-      else {
-        await runDocker(directory, ['pull'], deployment);
-        await runDocker(directory, ['up', '-d'], deployment);
       }
-      await waitReady(baseUrl, isLocalDeployment(deployment) ? 'local' : 'server');
-      await setupOwner(baseUrl, environment.SETUP_TOKEN);
-      return;
+      const hasLocalEnv = await access(join(directory, '.env')).then(
+        () => true,
+        () => false,
+      );
+      if (hasLocalEnv)
+        throw new Error('A local .env already exists; review this folder before converting it.');
+      await runDocker(directory, ['down'], 'docker-compose');
+      await convertLegacyScaffoldToLocal(directory);
+      deployment = 'docker-local';
+      migrated = true;
     }
+    const { envFile } = composeFiles(deployment);
+    const environment = await readFile(join(directory, envFile), 'utf8')
+      .then(parseEnv)
+      .catch(() => null);
+    if (!environment) throw new Error(`${envFile} is missing or invalid; no files were changed.`);
+    const domain = environment.DOMAIN;
+    if (!isLocalDeployment(deployment) && (!domain || !isValidDomain(domain)))
+      throw new Error('Existing server installation has an invalid DOMAIN.');
+    const baseUrl = isLocalDeployment(deployment)
+      ? localBaseUrl(environment.ADMIN_PORT)
+      : `https://${domain}`;
+    if (!migrated && !(await confirm(`Resume this ByteContent installation at ${directory}?`)))
+      return;
+    if (deployment === 'source-docker')
+      await runDocker(directory, ['up', '--build', '-d'], deployment);
+    else {
+      await runDocker(directory, ['pull'], deployment);
+      await runDocker(directory, ['up', '-d'], deployment);
+    }
+    await waitReady(baseUrl, isLocalDeployment(deployment) ? 'local' : 'server');
+    await setupOwner(baseUrl, environment.SETUP_TOKEN);
+    return;
   }
   const domain =
-    options.mode === 'server'
+    mode === 'server'
       ? (await ask('Public domain with DNS pointing to this server')).toLowerCase()
       : undefined;
-  if (options.mode === 'server' && (!domain || !isValidDomain(domain)))
+  if (mode === 'server' && (!domain || !isValidDomain(domain)))
     throw new Error('Enter a valid domain name without a scheme or path.');
   const tenancyMode = await askTenancyMode();
 
   await mkdir(directory, { recursive: true });
-  if (options.mode === 'local') await extractSourceProject(directory);
+  if (mode === 'local') await extractSourceProject(directory);
   else await copyTree(join(__dirname, '..', 'templates'), directory);
   const templates = join(__dirname, '..', 'templates');
-  if (options.mode === 'local') {
+  if (mode === 'local') {
     await writeFile(
       join(directory, 'README.md'),
       (await readFile(join(templates, 'README-source.md'), 'utf8')).replaceAll(
@@ -463,17 +712,17 @@ async function main(): Promise<void> {
     'utf8',
   );
   await writeFile(
-    join(directory, options.mode === 'local' ? '.env' : '.env.production'),
-    makeEnvironment(releaseInfo.platformVersion, options.mode, projectName, domain, tenancyMode),
+    join(directory, mode === 'local' ? '.env' : '.env.production'),
+    makeEnvironment(releaseInfo.platformVersion, mode, projectName, domain, tenancyMode),
     {
       encoding: 'utf8',
       flag: 'wx',
       mode: 0o600,
     },
   );
-  const envPath = join(directory, options.mode === 'local' ? '.env' : '.env.production');
+  const envPath = join(directory, mode === 'local' ? '.env' : '.env.production');
   await chmod(envPath, 0o600);
-  if (options.mode === 'server')
+  if (mode === 'server')
     await writeFile(
       join(directory, '.gitignore'),
       '.env\n.env.production\n.bytecontent-update.lock\nbackups/\nstorage/\n',
@@ -484,15 +733,15 @@ async function main(): Promise<void> {
     );
   await writeFile(
     join(directory, '.bytecontent-install.json'),
-    `${JSON.stringify({ deployment: options.mode === 'local' ? 'source-docker' : 'docker-server', version: releaseInfo.platformVersion }, null, 2)}\n`,
+    `${JSON.stringify({ deployment: mode === 'local' ? 'source-docker' : 'docker-server', version: releaseInfo.platformVersion }, null, 2)}\n`,
     { encoding: 'utf8', flag: 'wx' },
   );
   console.log(`Created ${directory}. Secret values were generated and not displayed.`);
-  const deployment: DeploymentMode = options.mode === 'local' ? 'source-docker' : 'docker-server';
+  const deployment: DeploymentMode = mode === 'local' ? 'source-docker' : 'docker-server';
   const { envFile } = composeFiles(deployment);
   if (
     !(await confirm(
-      options.mode === 'local'
+      mode === 'local'
         ? 'Build the source code, start the CMS with Docker Compose, and apply database migrations?'
         : 'Pull the release images, start the CMS, and apply database migrations?',
     ))
@@ -507,12 +756,9 @@ async function main(): Promise<void> {
     await runDocker(directory, ['up', '-d'], deployment);
   }
   const environment = parseEnv(await readFile(join(directory, envFile), 'utf8'));
-  const baseUrl =
-    options.mode === 'local' ? localBaseUrl(environment.ADMIN_PORT) : `https://${domain}`;
-  console.log(
-    `Waiting for ${options.mode === 'local' ? 'local' : 'HTTPS'} and database readiness.`,
-  );
-  await waitReady(baseUrl, options.mode);
+  const baseUrl = mode === 'local' ? localBaseUrl(environment.ADMIN_PORT) : `https://${domain}`;
+  console.log(`Waiting for ${mode === 'local' ? 'local' : 'HTTPS'} and database readiness.`);
+  await waitReady(baseUrl, mode);
   await setupOwner(baseUrl, environment.SETUP_TOKEN);
   console.log(`ByteContent is ready at ${baseUrl}. Sign in at ${baseUrl}/login.`);
   if (deployment === 'source-docker')

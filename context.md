@@ -29,6 +29,9 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
 - **Lifecycle tooling:** `packages/cli` is the operator/developer CLI. Its
   schema commands are separate from installation and update commands. Native
   runtime management and Docker image management have different adapters.
+  The npm installer extracts the same release-matched project source for native
+  and local Docker modes. The native path configures PostgreSQL using the
+  lifecycle CLI and starts both development services with the saved environment.
 - **Release compatibility:** versioned platform and plugin metadata reports
   supported ranges separately from CI-tested combinations (ADR-029).
   CLI and installer packages accept Node.js major 24 or later; exact Node
@@ -38,7 +41,7 @@ Self-hostable first, SaaS-ready (ADR-001, ADR-002). Licensed MIT (ADR-028).
   restore. Docker updates verify the release report, ask before downtime and
   migrations, stop the API for the database and media backup, and check
   readiness after startup. Native updates remain an operator-managed
-  Git/runtime workflow. Plugin discovery uses a
+  source/runtime workflow. Plugin discovery uses a
   bundled, schema-validated static catalog; a listing is not installable or
   tested unless it has an immutable artifact digest and matching evidence.
   Native local plugin installs are version/digest-pinned and checked by the API

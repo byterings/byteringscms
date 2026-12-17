@@ -3,14 +3,14 @@
 ## Beta support
 
 ByteContent uses one numeric release tag across GitHub, GHCR, and npm.
-v0.1.7 is the self-hosted beta candidate. Use the same installer and platform
+v0.1.8 is the self-hosted beta candidate. Use the same installer and platform
 version when following the installation guide.
 
 | Surface | Beta support |
 | --- | --- |
 | Prebuilt server images | Linux x86-64, Docker Engine with Compose v2, and PostgreSQL 17 bundled in Compose. Node.js 24 runs inside the images. |
 | Editable Docker project | Docker Compose builds from the scaffolded source. Use Node.js 24 for the installer. |
-| Native checkout | Node.js 24 and PostgreSQL 17. Check the release report for additional tested runtime versions. |
+| Native editable project or checkout | Node.js 24 and PostgreSQL 17. Check the release report for additional tested runtime versions. |
 | SDK and CLI | TypeScript SDK and CLI on Node.js 24 or later. Native release CI exercises Nodes 24 and 25. |
 
 Report issues on [GitHub](https://github.com/byterings/byteringscms/issues).
@@ -47,16 +47,16 @@ actual passing test combinations from the open-ended Node.js support floor.
 The workflow then publishes
 versioned API and Admin images to GHCR. When npm publishing is enabled, the
 `verify-published` job installs the exact npm versions in a fresh directory,
-builds the editable install, and starts the public GHCR images through the
+builds and starts both native and editable Docker installations, and starts the public GHCR images through the
 server installer. It exercises login, public content and media, the SDK, SMTP
 link delivery, scheduled publishing, and tenant isolation. It also upgrades
-a populated v0.1.6 installation, forces a failed rollout, and restores the
+a populated v0.1.7 installation, forces a failed rollout, and restores the
 updater backup into an empty database and media directory. Review that job
 before announcing the release. It uses a loopback HTTPS host and a test
 certificate. Confirm DNS and publicly trusted TLS on the actual server.
 
 Pull request CI checks the native installer against an unmigrated database
-and installs locally packed npm artifacts in a fresh consumer directory.
+and exercises native project creation and resume from locally packed npm artifacts in a fresh consumer directory.
 
 The first GHCR release packages must be made public in GitHub Packages before
 `create-bytecontent` can install them without a registry login. Set the
@@ -95,13 +95,13 @@ user write access to restored local media before resuming uploads. If an
 interrupted CLI leaves `.bytecontent-update.lock`, confirm no update is
 running and check the image pin and service status before removing it.
 
-For a native source checkout, use `bytecontent update:guide` for runtime and
-CLI commands. Review the release notes, ensure the working tree is clean, take
-a database and media backup using `docs/operations/backup-restore.md`, update
-the checkout and lockfile together, rebuild, and explicitly approve migrations
-after reviewing the diff. The CLI does not automatically change a native Git
-checkout or install Node.js because those operations depend on the operator's
-source-control and runtime manager.
+For a native editable project or source checkout, use `bytecontent update:guide`
+for runtime and CLI commands. Review the release notes and take a database and
+media backup using the [backup guide](backup-restore.md). Merge the target
+release source and lockfile with your customizations, rebuild, and explicitly
+approve migrations after reviewing the changes. For a scaffolded project, you
+can generate the target release in a separate directory to inspect its source.
+Native updates are managed by the operator.
 
 ## Plugin directory and release evidence
 

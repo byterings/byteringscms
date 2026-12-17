@@ -9,7 +9,7 @@ The API and Admin Studio are built from these files and run in Docker. PostgreSQ
 From the directory where you want the project folder, run:
 
 ```bash
-npx create-bytecontent@latest my-cms
+npx create-bytecontent@{{VERSION}} my-cms --mode local
 ```
 
 The installer asks whether this installation should use `single` or `multi`
