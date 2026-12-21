@@ -125,11 +125,41 @@ program
   .command('install')
   .description('Configure a native source or Docker Compose installation')
   .option('--mode <mode>', 'Installation mode: source or docker', 'source')
-  .action(async (opts: { mode: string }) => {
-    if (opts.mode === 'source') await installSource(process.cwd());
-    else if (opts.mode === 'docker') await installDocker(process.cwd());
-    else throw new CliError('Installation mode must be source or docker.');
-  });
+  .option('--tenancy-mode <mode>', 'Native tenancy mode: single or multi', 'single')
+  .option('--skip-migrations', 'Write the native environment without applying migrations')
+  .option('--database-details', 'Offer individual PostgreSQL connection settings')
+  .option('--api-port <port>', 'Native API port', '4000')
+  .option('--admin-port <port>', 'Native Admin Studio port', '3000')
+  .action(
+    async (opts: {
+      mode: string;
+      tenancyMode: string;
+      skipMigrations?: boolean;
+      databaseDetails?: boolean;
+      apiPort: string;
+      adminPort: string;
+    }) => {
+      if (opts.tenancyMode !== 'single' && opts.tenancyMode !== 'multi')
+        throw new CliError('Tenancy mode must be single or multi.');
+      const apiPort = Number(opts.apiPort);
+      const adminPort = Number(opts.adminPort);
+      if (
+        [apiPort, adminPort].some((port) => !Number.isInteger(port) || port < 1 || port > 65535) ||
+        apiPort === adminPort
+      )
+        throw new CliError('Choose two distinct ports between 1 and 65535.');
+      if (opts.mode === 'source')
+        await installSource(process.cwd(), {
+          tenancyMode: opts.tenancyMode,
+          skipMigrations: opts.skipMigrations,
+          apiPort,
+          adminPort,
+          databaseDetails: opts.databaseDetails,
+        });
+      else if (opts.mode === 'docker') await installDocker(process.cwd());
+      else throw new CliError('Installation mode must be source or docker.');
+    },
+  );
 
 program
   .command('migrate')

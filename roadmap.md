@@ -127,7 +127,7 @@ compatibility use `R-11xx` and `R-12xx`.
 | ID | Title | Description | Priority | Status |
 | -- | ----- | ----------- | -------- | ------ |
 | R-1001 | Support policy and release metadata | Define Node.js/PostgreSQL/API/CLI support ranges and versioned release manifest | High | in-progress |
-| R-1002 | Native installer | Prompted prerequisite/database checks, secure root env, migrations, first admin | High | in-progress |
+| R-1002 | Native installer | Create an editable project from npm, prompt for database and ports, secure root env, migrations, first admin | High | done |
 | R-1003 | Docker installer | Generate pinned deployment config, start versioned services, readiness and first-run guide | High | in-progress |
 | R-1004 | Doctor and status commands | Diagnose prerequisites, deployment type, versions, database, migrations, health | High | in-progress |
 | R-1005 | Safe update workflow | Compatibility check, backup, native/Docker update, migrations, health and rollback guidance | High | in-progress |

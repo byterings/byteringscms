@@ -919,7 +919,7 @@ After the installer package is published, create a local, editable CMS project
 with Node.js 24 or later and Docker Engine with Compose v2:
 
 ```bash
-npx create-bytecontent@latest my-cms
+npx create-bytecontent@latest my-cms --mode local
 ```
 
 The installer creates a source project folder, builds its API and Admin Studio
@@ -935,6 +935,22 @@ it again. The generated project README covers first start, later start/stop,
 logs, and rebuilding. In multi-tenant mode, use **Tenants** in the Admin Studio
 to create additional organizations; your platform administrator account owns
 each one. Database and media data stay in named volumes.
+
+For a native editable project, use:
+
+```bash
+npx create-bytecontent@latest my-cms --mode native
+```
+
+The installer prompts for tenancy, local API and Studio ports, and PostgreSQL
+connection settings, then installs dependencies, builds the project, applies
+approved migrations, starts both services, and creates the administrator.
+Use a dedicated PostgreSQL 17 database and application role. See
+[Native installation](docs/operations/installation.md#2-native-install)
+for database setup. Run `pnpm dev` inside the generated project afterward.
+
+Without a mode flag, the installer prompts for native, local Docker, or
+server Docker mode.
 
 For a server deployment with a public domain and ports 80/443 open, use
 `npx create-bytecontent@latest my-cms --mode server`; this mode runs the
@@ -1014,7 +1030,7 @@ non-superuser roles.
 Install the SDK in the website or service consuming ByteContent.
 
 ```bash
-npm install @byterings-dev/sdk@0.1.7
+npm install @byterings-dev/sdk@0.1.8
 ```
 
 Use the public client to render published records without an API key. For
